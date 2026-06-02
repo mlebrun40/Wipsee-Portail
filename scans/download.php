@@ -16,8 +16,21 @@ if (isset($_SESSION['user']['logged_at']) && time() - $_SESSION['user']['logged_
     die('Session expirée — veuillez vous reconnecter.');
 }
 
+// ── Dossier source selon le type (public / confidentiel) ─────
+$username = $_SESSION['user']['username'] ?? '';
+$type     = ($_GET['type'] ?? 'public') === 'confidentiel' ? 'confidentiel' : 'public';
+
+if ($type === 'confidentiel') {
+    // Dossier perso de l'utilisateur — verrouillé sur sa session
+    $base    = defined('SCAN_HOME_BASE')   ? SCAN_HOME_BASE   : '/volume1/homes';
+    $sub     = defined('SCAN_HOME_SUBDIR') ? SCAN_HOME_SUBDIR : 'SCAN';
+    $scanDir = $base . '/' . $username . '/' . $sub;
+} else {
+    $scanDir = defined('SCAN_PUBLIC_DIR') ? SCAN_PUBLIC_DIR
+             : (defined('SCAN_DIR') ? SCAN_DIR : '/volume1/SCAN/SCAN');
+}
+
 // ── Validation du fichier demandé ────────────────────────────
-$scanDir  = defined('SCAN_DIR') ? SCAN_DIR : '/volume1/SCAN/SCAN';
 $filename = basename($_GET['file'] ?? '');
 
 if (empty($filename)) {

@@ -17,8 +17,21 @@ if (isset($_SESSION['user']['logged_at']) && time() - $_SESSION['user']['logged_
     exit;
 }
 
-$user    = $_SESSION['user'];
-$scanDir = defined('SCAN_DIR') ? SCAN_DIR : '/volume1/SCAN/SCAN';
+$user     = $_SESSION['user'];
+$username = $user['username'] ?? '';
+
+// ── Type de scan : public (partagé) ou confidentiel (perso) ───
+$type = ($_GET['type'] ?? 'public') === 'confidentiel' ? 'confidentiel' : 'public';
+
+if ($type === 'confidentiel') {
+    // Dossier SCAN personnel dans le home de l'utilisateur — verrouillé sur sa session
+    $base    = defined('SCAN_HOME_BASE')   ? SCAN_HOME_BASE   : '/volume1/homes';
+    $sub     = defined('SCAN_HOME_SUBDIR') ? SCAN_HOME_SUBDIR : 'SCAN';
+    $scanDir = $base . '/' . $username . '/' . $sub;
+} else {
+    $scanDir = defined('SCAN_PUBLIC_DIR') ? SCAN_PUBLIC_DIR
+             : (defined('SCAN_DIR') ? SCAN_DIR : '/volume1/SCAN/SCAN');
+}
 
 // ── Limite d'affichage ────────────────────────────────────────
 $validLimits = [10, 25, 50, 100, 0]; // 0 = tous
@@ -372,15 +385,15 @@ function initials_scan(array $u): string {
             <nav class="breadcrumb" aria-label="Fil d'Ariane">
                 <a href="/">Portail</a>
                 <span class="breadcrumb-sep">›</span>
-                <span class="breadcrumb-current">Scans</span>
+                <span class="breadcrumb-current">Scans <?= $type === 'confidentiel' ? 'confidentiels' : 'publics' ?></span>
             </nav>
         </div>
 
         <div class="header-right">
-            <div class="user-chip">
+            <a href="/profile/" class="user-chip" style="text-decoration:none;color:inherit" title="Mon profil">
                 <div class="user-avatar"><?= htmlspecialchars(initials_scan($user)) ?></div>
                 <span class="user-name"><?= htmlspecialchars($user['firstname'] . ' ' . $user['lastname']) ?></span>
-            </div>
+            </a>
             <a href="/?logout=1" class="btn-logout">
                 <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/>
@@ -398,16 +411,32 @@ function initials_scan(array $u): string {
     <!-- Hero -->
     <div class="hero">
         <div>
-            <p class="hero-eyebrow">Documents</p>
-            <h1 class="hero-title">Scans</h1>
+            <p class="hero-eyebrow"><?= $type === 'confidentiel' ? 'Espace personnel' : 'Documents partagés' ?></p>
+            <h1 class="hero-title">
+                <?= $type === 'confidentiel' ? 'Scans confidentiels' : 'Scans publics' ?>
+            </h1>
             <p class="hero-sub">
-                <?php if ($dirOk): ?>
-                    <?= $totalFiles ?> fichier<?= $totalFiles > 1 ? 's' : '' ?> trouvé<?= $totalFiles > 1 ? 's' : '' ?> dans le dossier de numérisation
+                <?php if ($type === 'confidentiel'): ?>
+                    Vos documents scannés personnels — visibles uniquement par vous.
+                <?php elseif ($dirOk): ?>
+                    <?= $totalFiles ?> fichier<?= $totalFiles > 1 ? 's' : '' ?> partagé<?= $totalFiles > 1 ? 's' : '' ?> avec l'équipe
                 <?php else: ?>
-                    Dossier de numérisation
+                    Dossier de numérisation partagé
                 <?php endif; ?>
             </p>
         </div>
+    </div>
+
+    <!-- Bascule public / confidentiel -->
+    <div style="display:inline-flex;gap:.25rem;background:var(--white);border:1px solid var(--border);border-radius:999px;padding:.3rem;margin-bottom:1.75rem;box-shadow:var(--shadow-sm)">
+        <a href="?type=public" style="display:flex;align-items:center;gap:.4rem;padding:.5rem 1.1rem;border-radius:999px;font-size:.8125rem;font-weight:600;text-decoration:none;transition:all var(--tr);<?= $type === 'public' ? 'background:var(--blue);color:#fff;box-shadow:0 2px 8px rgba(0,66,173,.3)' : 'color:var(--text-mid)' ?>">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg>
+            Publics
+        </a>
+        <a href="?type=confidentiel" style="display:flex;align-items:center;gap:.4rem;padding:.5rem 1.1rem;border-radius:999px;font-size:.8125rem;font-weight:600;text-decoration:none;transition:all var(--tr);<?= $type === 'confidentiel' ? 'background:var(--blue);color:#fff;box-shadow:0 2px 8px rgba(0,66,173,.3)' : 'color:var(--text-mid)' ?>">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+            Confidentiels
+        </a>
     </div>
 
     <?php if (!$dirOk): ?>
@@ -419,8 +448,13 @@ function initials_scan(array $u): string {
             <line x1="12" y1="8" x2="12.01" y2="8"/>
         </svg>
         <h2>Dossier inaccessible</h2>
+        <?php if ($type === 'confidentiel'): ?>
+        <p>Votre dossier personnel <code>SCAN</code> n'existe pas encore ou n'est pas lisible.<br>
+           Créez un dossier <strong>SCAN</strong> à la racine de votre répertoire personnel sur le NAS.</p>
+        <?php else: ?>
         <p>Le dossier <code><?= htmlspecialchars($scanDir) ?></code> est introuvable ou non lisible.<br>
            Vérifiez les permissions du dossier SCAN sur le NAS.</p>
+        <?php endif; ?>
     </div>
 
     <?php elseif ($totalFiles === 0): ?>
@@ -469,9 +503,9 @@ function initials_scan(array $u): string {
             foreach ($limitOptions as $val => $lbl):
                 $cls = ($limit === $val && !$showAll) ? 'limit-btn active' : 'limit-btn';
             ?>
-            <a href="?limit=<?= $val ?>" class="<?= $cls ?>"><?= $lbl ?> scans</a>
+            <a href="?type=<?= $type ?>&limit=<?= $val ?>" class="<?= $cls ?>"><?= $lbl ?> scans</a>
             <?php endforeach; ?>
-            <a href="?limit=0" class="limit-btn danger<?= $showAll ? ' active' : '' ?>">
+            <a href="?type=<?= $type ?>&limit=0" class="limit-btn danger<?= $showAll ? ' active' : '' ?>">
                 Tous (<?= $totalFiles ?>)
             </a>
         </div>
@@ -487,7 +521,7 @@ function initials_scan(array $u): string {
         <div>
             <strong>Affichage de tous les scans — non conseillé.</strong><br>
             Charger <?= $totalFiles ?> fichier<?= $totalFiles > 1 ? 's' : '' ?> peut ralentir le chargement de la page.
-            <a href="?limit=10" style="color:#92400E;font-weight:600;margin-left:.4rem">Revenir à 10 →</a>
+            <a href="?type=<?= $type ?>&limit=10" style="color:#92400E;font-weight:600;margin-left:.4rem">Revenir à 10 →</a>
         </div>
     </div>
     <?php endif; ?>
@@ -527,7 +561,7 @@ function initials_scan(array $u): string {
                     </div>
                 </div>
 
-                <a href="download.php?file=<?= urlencode($f['name']) ?>"
+                <a href="download.php?type=<?= $type ?>&file=<?= urlencode($f['name']) ?>"
                    class="btn-download" download>
                     <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
@@ -546,11 +580,11 @@ function initials_scan(array $u): string {
     <?php if (!$showAll && $totalFiles > $limit): ?>
     <div style="text-align:center;padding:1.5rem 0;color:var(--text-light);font-size:.875rem">
         <?= ($totalFiles - $displayCount) ?> scan<?= ($totalFiles - $displayCount) > 1 ? 's' : '' ?> non affichés —
-        <a href="?limit=<?= min($limit * 2, 100) ?>" style="color:var(--blue);font-weight:600">
+        <a href="?type=<?= $type ?>&limit=<?= min($limit * 2, 100) ?>" style="color:var(--blue);font-weight:600">
             afficher <?= min($limit * 2, 100) ?> →
         </a>
         ou
-        <a href="?limit=0" style="color:#DC2626;font-weight:600">tous</a>
+        <a href="?type=<?= $type ?>&limit=0" style="color:#DC2626;font-weight:600">tous</a>
     </div>
     <?php endif; ?>
 

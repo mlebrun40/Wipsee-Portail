@@ -75,6 +75,8 @@ function icon(string $name): string {
         'users'     => '<path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/>',
         'shield'    => '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
         'external'  => '<path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
+        'lock'      => '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/>',
+        'user'      => '<path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/>',
     ];
     $d = $icons[$name] ?? $icons['web'];
     return '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' . $d . '</svg>';
@@ -183,8 +185,17 @@ function initials(array $user): string {
             border: 1px solid var(--border);
             border-radius: 999px;
             padding: 0.375rem 1rem 0.375rem 0.375rem;
-            cursor: default;
+            cursor: pointer;
+            text-decoration: none;
+            color: var(--text-dark);
             box-shadow: var(--shadow-sm);
+            transition: all var(--transition);
+        }
+
+        .user-chip:hover {
+            border-color: rgba(0, 66, 173, 0.3);
+            box-shadow: var(--shadow-md);
+            transform: translateY(-1px);
         }
 
         .user-avatar {
@@ -696,10 +707,10 @@ function initials(array $user): string {
                 Admin
             </a>
             <?php endif; ?>
-            <div class="user-chip">
+            <a href="/profile/" class="user-chip" title="Voir mon profil">
                 <div class="user-avatar"><?= htmlspecialchars(initials($user)) ?></div>
                 <span class="user-name"><?= htmlspecialchars($user['firstname'] . ' ' . $user['lastname']) ?></span>
-            </div>
+            </a>
             <a href="?logout=1" class="btn-logout">
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>

@@ -50,7 +50,12 @@ define('IMAP_USER', '');
 define('IMAP_PASS', '');
 
 // ── Scans ────────────────────────────────────────────────────
-define('SCAN_DIR', '/volume1/SCAN/SCAN');
+// Public : dossier partagé visible par tous
+define('SCAN_PUBLIC_DIR', '/volume1/SCAN/SCAN');
+define('SCAN_DIR', SCAN_PUBLIC_DIR); // compat
+// Confidentiel : {SCAN_HOME_BASE}/{username}/{SCAN_HOME_SUBDIR}
+define('SCAN_HOME_BASE',   '/volume1/homes');
+define('SCAN_HOME_SUBDIR', 'SCAN');
 
 // ── Groupes administrateurs ──────────────────────────────────
 define('ADMIN_GROUPS', ['administrators', 'admin']);
