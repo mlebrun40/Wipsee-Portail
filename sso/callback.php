@@ -106,6 +106,22 @@ $_SESSION['user'] = [
     'logged_at'    => time(),
 ];
 
+// ── Journal des connexions au portail ─────────────────────────
+$logFile = dirname(__DIR__) . '/data/login_log.json';
+$ip = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? '';
+if (str_contains($ip, ',')) $ip = trim(explode(',', $ip)[0]); // 1ère IP si reverse proxy
+$entry = [
+    'ts'   => time(),
+    'user' => $username,
+    'name' => trim(ucfirst(mb_strtolower($firstname)) . ' ' . mb_strtoupper($lastname)),
+    'ip'   => $ip,
+    'ua'   => mb_substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 200),
+];
+$all = is_file($logFile) ? (json_decode(file_get_contents($logFile), true) ?: []) : [];
+$all[] = $entry;
+$all = array_slice($all, -1000); // conserver les 1000 dernières connexions
+@file_put_contents($logFile, json_encode($all, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX);
+
 // ── 9. Redirection finale ─────────────────────────────────────
 
 $destination = APP_URL;

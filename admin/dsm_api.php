@@ -299,6 +299,50 @@ class SynologyDsmApi
         return $map;
     }
 
+    // ── Sécurité : blocage d'IP (AutoBlock) ───────────────────
+
+    /** Liste des IP bloquées par DSM */
+    public function getBlockedIps(): array
+    {
+        $d = $this->tryCall([
+            'api' => 'SYNO.Core.Security.AutoBlock', 'version' => '1', 'method' => 'list',
+            'offset' => '0', 'limit' => '500',
+        ]);
+        return $d['ips'] ?? $d['items'] ?? (is_array($d) ? $d : []);
+    }
+
+    /** Bloque une adresse IP. Tente plusieurs formats de paramètre. */
+    public function blockIp(string $ip): bool
+    {
+        foreach ([
+            ['ip'  => json_encode([['ip' => $ip]])],
+            ['ip'  => $ip],
+            ['ips' => json_encode([$ip])],
+        ] as $extra) {
+            $r = $this->call('entry.cgi', array_merge([
+                'api' => 'SYNO.Core.Security.AutoBlock', 'version' => '1', 'method' => 'add',
+            ], $extra));
+            if ($r['success'] ?? false) return true;
+        }
+        return false;
+    }
+
+    /** Débloque une adresse IP. */
+    public function unblockIp(string $ip): bool
+    {
+        foreach ([
+            ['ip'  => json_encode([['ip' => $ip]])],
+            ['ip'  => $ip],
+            ['ips' => json_encode([$ip])],
+        ] as $extra) {
+            $r = $this->call('entry.cgi', array_merge([
+                'api' => 'SYNO.Core.Security.AutoBlock', 'version' => '1', 'method' => 'remove',
+            ], $extra));
+            if ($r['success'] ?? false) return true;
+        }
+        return false;
+    }
+
     // ── Groupes ───────────────────────────────────────────────
 
     public function listGroups(): array

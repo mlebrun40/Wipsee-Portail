@@ -29,8 +29,10 @@ authentification SSO via Synology OIDC.
 | `sso/callback.php` | Traite le callback OIDC, crée `$_SESSION['user']` |
 | `sso/debug.php` | Diagnostic (à supprimer en prod) |
 | `admin/links.php` | CRUD des liens du portail (→ `data/links.json`) |
-| `admin/users.php` | Gestion utilisateurs : **liste via API DSM**, groupes via LDAP |
-| `admin/user_sheet.php` | Fiche d'accès imprimable (PDF navigateur) après création de compte |
+| `admin/users.php` | Gestion utilisateurs : liste via API DSM, groupes via LDAP, désactivation/expiration/reset mdp/quota |
+| `admin/user_sheet.php` | Fiche d'accès imprimable (PDF navigateur) après création/reset de compte |
+| `admin/system.php` | Supervision NAS : CPU, RAM, stockage, connexions, Hyper Backup |
+| `admin/security.php` | Journal des connexions au portail + blocage d'IP (AutoBlock) |
 | `admin/dsm_api.php` | Client API Synology DSM (`SynologyDsmApi`) |
 | `profile/index.php` | Profil self-service : voir infos + changer mot de passe + éditer nom |
 | `scans/index.php` | Visionneuse de scans — public OU confidentiel via `?type=` |
@@ -51,8 +53,17 @@ authentification SSO via Synology OIDC.
 - **Écriture (create/modify/delete) = API DSM** (`SYNO.Core.User`) — `ldap_add/modify/delete` NE FONCTIONNE PAS sur Synology.
 - **Liste = API DSM** (`SYNO.Core.User/list`) — pas LDAP (sinon seul `admin` apparaît).
 - **Groupes (lecture + cases à cocher) = LDAP** (`LDAP_GROUPS_DN`).
-- Mots de passe suggérés mémorisables : `AdjectifNom##!` (ex : `CalmePrairie37!`).
+- Mots de passe suggérés mémorisables : `AdjectifNom##!` (ex : `CalmePrairie37!`), généré côté JS (création) et PHP `gen_memorable_password()` (reset).
 - `is_admin()` = membre d'un groupe dans `ADMIN_GROUPS` (`administrators`/`admin`).
+- **Désactivation/expiration** : champ DSM `expire` = `now` (désactivé) / `normal` (actif) / date `YYYY-MM-DD`. Statut lu depuis le champ `expired` de la liste.
+- **Reset mot de passe** : action `reset_password` → nouveau mdp + fiche régénérée (flag `reset` dans la session sheet).
+
+### Supervision & sécurité (admin)
+- `admin/system.php` : `getSystemInfo`/`getUtilization`/`getStorage`/`getConnections`/`getBackupTasks` — toutes via `tryCall()` qui renvoie `[]` si l'API varie/échoue (dégradation propre). Les noms de champs DSM diffèrent selon versions → parsing défensif via `pick()`.
+- `admin/security.php` : journal des connexions stocké dans `data/login_log.json` (écrit par `sso/callback.php` à chaque login SSO, 1000 dernières), + AutoBlock (`getBlockedIps`/`blockIp`/`unblockIp`).
+- Quotas : `getQuotas()` → map `uid => {used, limit}` (nécessite quotas activés sur le volume).
+- Navigation admin partagée (topbar) : Liens · Utilisateurs · Supervision · Sécurité.
+- **Étape non faite : import CSV de comptes** (volontairement reportée).
 
 ### Scans (deux modes)
 - **Public** (`?type=public`) : `SCAN_PUBLIC_DIR` = `/volume1/SCAN/SCAN`, partagé entre tous.

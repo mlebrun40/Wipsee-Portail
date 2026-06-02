@@ -204,6 +204,7 @@ function gauge_color($pct) {
             <a href="links.php">Liens</a>
             <a href="users.php">Utilisateurs</a>
             <a href="system.php" class="active">Supervision</a>
+            <a href="security.php">Sécurité</a>
         </nav>
     </div>
     <a href="/" class="btn-back">

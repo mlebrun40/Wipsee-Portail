@@ -714,6 +714,7 @@ $sheetData  = ($sheetToken && isset($_SESSION['sheet_' . $sheetToken]))
             <a href="links.php">Liens</a>
             <a href="users.php" class="active">Utilisateurs</a>
             <a href="system.php">Supervision</a>
+            <a href="security.php">Sécurité</a>
         </nav>
     </div>
     <a href="/" class="btn-back">

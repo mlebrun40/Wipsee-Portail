@@ -10,3 +10,4 @@ data/links.json
 .DS_Store
 *.local.json
 Archive.zip
+data/login_log.json
