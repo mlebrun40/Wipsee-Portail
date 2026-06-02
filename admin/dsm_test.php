@@ -26,6 +26,9 @@ $candidates = [
     'https://localhost:5001',
     'https://192.168.1.253:5001',
 ];
+// URL personnalisée saisie par l'utilisateur (celle de son navigateur)
+$customUrl = trim($_GET['url'] ?? '');
+if ($customUrl !== '') array_unshift($candidates, $customUrl);
 // Inclure l'URL actuellement configurée en tête
 if (defined('DSM_URL') && !in_array(DSM_URL, $candidates, true)) {
     array_unshift($candidates, DSM_URL);
@@ -82,6 +85,13 @@ a{color:#0042AD}
 </style></head><body>
 <h1>Diagnostic connectivité DSM API</h1>
 <p style="color:#7A90BB;font-size:.875rem">URL actuellement configurée : <code><?= htmlspecialchars(DSM_URL) ?></code> · compte <code><?= htmlspecialchars(DSM_USER) ?></code></p>
+
+<form method="GET" style="display:flex;gap:.5rem;margin:1rem 0">
+    <input type="text" name="url" value="<?= htmlspecialchars($customUrl) ?>"
+           placeholder="Colle ici l'adresse EXACTE de DSM dans ton navigateur (ex : https://192.168.1.253:5001)"
+           style="flex:1;padding:.6rem .8rem;border:1px solid #cbd5e1;border-radius:8px;font-family:monospace;font-size:.85rem">
+    <button type="submit" style="padding:.6rem 1.2rem;background:#0042AD;color:#fff;border:none;border-radius:8px;font-weight:600;cursor:pointer">Tester</button>
+</form>
 
 <?php
 $winner = null;
