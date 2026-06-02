@@ -390,9 +390,11 @@ class SynologyDsmApi
             CURLOPT_POST           => true,
             CURLOPT_POSTFIELDS     => http_build_query($params),
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT        => 12,
+            CURLOPT_CONNECTTIMEOUT => 4,   // échoue vite si le port est injoignable
+            CURLOPT_TIMEOUT        => 10,
             CURLOPT_SSL_VERIFYPEER => false,
             CURLOPT_SSL_VERIFYHOST => 0,
+            CURLOPT_FOLLOWLOCATION => true, // suit une éventuelle redirection HTTP→HTTPS
         ]);
 
         $raw  = curl_exec($ch);
