@@ -28,8 +28,6 @@ if (!$isAdmin) {
     exit;
 }
 
-$ldapEnabled = defined('LDAP_BIND_PW') && LDAP_BIND_PW !== '';
-
 // ── LDAP helpers ──────────────────────────────────────────────
 function ldap_admin_conn()
 {
@@ -107,6 +105,10 @@ function update_groups($conn, string $uid, array $allGroups, array $selected): v
         if (!$want && $has)  @ldap_mod_del($conn, $g['dn'], ['memberuid' => [$uid]]);
     }
 }
+
+// ── Flags de configuration ─────────────────────────────────────
+$ldapEnabled = defined('LDAP_BIND_PW') && LDAP_BIND_PW !== '';
+$dsmEnabled  = defined('DSM_PASS')    && DSM_PASS    !== '';
 
 // ── CSRF ──────────────────────────────────────────────────────
 if (empty($_SESSION['users_csrf'])) {
@@ -292,27 +294,131 @@ if (!$editData && isset($_GET['edit']) && $ldapEnabled) {
     }
 }
 
-// Charger liste
+// ── Charger les données ───────────────────────────────────────
+// Utilisateurs : API DSM uniquement (source de vérité)
+// Groupes : LDAP (lecture seule, pour les cases à cocher du formulaire)
 $users  = [];
 $groups = [];
+$domain = defined('MAIL_DOMAIN') ? MAIL_DOMAIN : 'wipseeconnect.eu';
+
+// Groupes depuis LDAP
 if ($ldapEnabled) {
     try {
         $conn   = ldap_admin_conn();
-        $users  = ldap_get_users($conn);
         $groups = ldap_get_groups($conn);
-        // Ajouter les groupes à chaque user
-        foreach ($users as &$u) {
-            $u['groups'] = get_user_groups($groups, $u['uid']);
-        }
-        unset($u);
         ldap_close($conn);
+    } catch (RuntimeException) {}
+}
+
+// Utilisateurs depuis API DSM
+if ($dsmEnabled) {
+    try {
+        $dsm2    = new SynologyDsmApi(DSM_URL);
+        $dsm2->login(DSM_USER, DSM_PASS);
+        $dsmList = $dsm2->listUsers();
+        $dsm2->logout();
+
+        foreach ($dsmList as $u) {
+            $uid = $u['name'] ?? '';
+            if (!$uid || $uid === 'root') continue;
+
+            // Nom : depuis le champ description (format "Prénom NOM")
+            // ou depuis givenname/sn si disponibles via additional
+            $desc   = trim($u['description'] ?? '');
+            $parts  = $desc ? explode(' ', $desc, 2) : [];
+            $fname  = ucfirst(mb_strtolower($parts[0] ?? ''));
+            $lname  = mb_strtoupper($parts[1] ?? '');
+
+            // Email : fourni par DSM ou construit
+            $email  = ($u['email'] ?? '') ?: $uid . '@' . $domain;
+
+            // Groupes : fournis par DSM si additional a fonctionné, sinon LDAP
+            $grps   = $u['groups'] ?? get_user_groups($groups, $uid);
+
+            $users[] = [
+                'uid'    => $uid,
+                'fname'  => $fname,
+                'lname'  => $lname,
+                'cn'     => $desc ?: $uid,
+                'email'  => $email,
+                'groups' => $grps,
+            ];
+        }
+
+        usort($users, fn($a, $b) => strcmp($a['lname'] . $a['uid'], $b['lname'] . $b['uid']));
+
     } catch (RuntimeException $e) {
-        $flash = $e->getMessage(); $flashType = 'error';
+        $flash     = 'API DSM : ' . $e->getMessage();
+        $flashType = 'error';
     }
+} elseif (!$dsmEnabled) {
+    $flash     = 'DSM_PASS non configuré dans config.php.';
+    $flashType = 'error';
 }
 
 function adm_initials(string $fname, string $lname): string {
     return strtoupper(($fname[0] ?? '') . ($lname[0] ?? ''));
+}
+
+// Récupère un map [uid => {fname, lname}] depuis LDAP
+// Cherche sur tout l'arbre LDAP_BASE_DN pour trouver tous les utilisateurs
+// (Directory Server + comptes locaux DSM)
+function ldap_get_names($conn): array
+{
+    $out  = [];
+    $bases = array_unique([LDAP_USERS_DN, LDAP_BASE_DN]);
+
+    foreach ($bases as $base) {
+        // objectClass=inetOrgPerson couvre tous les vrais comptes utilisateurs
+        foreach (['(objectClass=inetOrgPerson)', '(uid=*)'] as $filter) {
+            $res = @ldap_search($conn, $base, $filter, ['uid', 'cn', 'givenname', 'sn'], 0, 500);
+            if (!$res) continue;
+            $e = ldap_get_entries($conn, $res);
+            for ($i = 0; $i < ($e['count'] ?? 0); $i++) {
+                $uid = $e[$i]['uid'][0] ?? '';
+                if (!$uid || isset($out[$uid])) continue;
+                $out[$uid] = [
+                    'fname' => ucfirst(mb_strtolower($e[$i]['givenname'][0] ?? '')),
+                    'lname' => mb_strtoupper($e[$i]['sn'][0] ?? ''),
+                    'cn'    => $e[$i]['cn'][0] ?? '',
+                ];
+            }
+        }
+    }
+    return $out;
+}
+
+// Liste complète via LDAP (utilisée en fallback si DSM API insuffisante)
+function ldap_list_all_users($conn): array
+{
+    $out  = [];
+    $seen = [];
+    $bases   = array_unique([LDAP_USERS_DN, LDAP_BASE_DN]);
+    $filters = ['(objectClass=inetOrgPerson)', '(uid=*)'];
+    $domain  = defined('MAIL_DOMAIN') ? MAIL_DOMAIN : 'wipseeconnect.eu';
+
+    foreach ($bases as $base) {
+        foreach ($filters as $filter) {
+            $res = @ldap_search($conn, $base, $filter,
+                ['uid', 'cn', 'givenname', 'sn', 'uidnumber'], 0, 500);
+            if (!$res) continue;
+            $e = ldap_get_entries($conn, $res);
+            for ($i = 0; $i < ($e['count'] ?? 0); $i++) {
+                $uid = $e[$i]['uid'][0] ?? '';
+                if (!$uid || $uid === 'root' || isset($seen[$uid])) continue;
+                $seen[$uid] = true;
+                $out[] = [
+                    'uid'   => $uid,
+                    'fname' => ucfirst(mb_strtolower($e[$i]['givenname'][0] ?? '')),
+                    'lname' => mb_strtoupper($e[$i]['sn'][0] ?? ''),
+                    'cn'    => $e[$i]['cn'][0] ?? $uid,
+                    'email' => $uid . '@' . $domain,
+                ];
+            }
+        }
+    }
+    usort($out, fn($a, $b) => strcmp($a['lname'] . $a['fname'], $b['lname'] . $b['fname']));
+    return $out;
 }
 
 // Fiche imprimable disponible ?
@@ -516,9 +622,6 @@ $sheetData  = ($sheetToken && isset($_SESSION['sheet_' . $sheetToken]))
     </div>
     <?php endif; ?>
 
-    <?php
-    $dsmEnabled = defined('DSM_PASS') && DSM_PASS !== '';
-    ?>
     <?php if (!$ldapEnabled || !$dsmEnabled): ?>
     <div class="ldap-warn">
         <?php if (!$ldapEnabled): ?>

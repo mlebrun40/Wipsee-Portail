@@ -125,6 +125,60 @@ class SynologyDsmApi
         }
     }
 
+    // ── Lister les utilisateurs ───────────────────────────────
+
+    /**
+     * Liste tous les utilisateurs DSM.
+     * Essaie d'abord avec les infos de groupes (additional),
+     * puis en mode minimal si ça échoue.
+     */
+    public function listUsers(): array
+    {
+        // Essai avec groupes + email + description
+        $r = $this->call('entry.cgi', [
+            'api'        => 'SYNO.Core.User',
+            'version'    => '1',
+            'method'     => 'list',
+            'offset'     => '0',
+            'limit'      => '500',
+            'additional' => '["groups","email","description","expired"]',
+        ]);
+
+        if (($r['success'] ?? false) && !empty($r['data']['users'])) {
+            return $r['data']['users'];
+        }
+
+        // Fallback : appel minimal sans additional
+        $r = $this->call('entry.cgi', [
+            'api'     => 'SYNO.Core.User',
+            'version' => '1',
+            'method'  => 'list',
+            'offset'  => '0',
+            'limit'   => '500',
+        ]);
+
+        if (!($r['success'] ?? false)) {
+            throw new RuntimeException(
+                'DSM list échoué (code ' . ($r['error']['code'] ?? '?') . ')'
+            );
+        }
+
+        return $r['data']['users'] ?? [];
+    }
+
+    /** Infos détaillées d'un seul utilisateur (pour debug) */
+    public function getUser(string $name): array
+    {
+        $r = $this->call('entry.cgi', [
+            'api'        => 'SYNO.Core.User',
+            'version'    => '1',
+            'method'     => 'get',
+            'name'       => $name,
+            'additional' => '["groups","email","description"]',
+        ]);
+        return ($r['success'] ?? false) ? ($r['data'] ?? []) : [];
+    }
+
     // ── Groupes ───────────────────────────────────────────────
 
     public function listGroups(): array
