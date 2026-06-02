@@ -518,6 +518,7 @@ $availableIcons = [
         <nav style="display:flex;gap:.25rem;margin-left:.5rem">
             <a href="links.php" style="padding:.45rem 1rem;font-size:.8125rem;font-weight:600;color:#fff;text-decoration:none;border-radius:8px;background:rgba(255,255,255,.15)">Liens</a>
             <a href="users.php" style="padding:.45rem 1rem;font-size:.8125rem;font-weight:600;color:rgba(255,255,255,.6);text-decoration:none;border-radius:8px;transition:all .2s">Utilisateurs</a>
+            <a href="system.php" style="padding:.45rem 1rem;font-size:.8125rem;font-weight:600;color:rgba(255,255,255,.6);text-decoration:none;border-radius:8px;transition:all .2s">Supervision</a>
         </nav>
     </div>
     <a href="/" class="btn-back">

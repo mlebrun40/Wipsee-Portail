@@ -201,6 +201,74 @@ class SynologyDsmApi
         return ($r['success'] ?? false) ? ($r['data'] ?? []) : [];
     }
 
+    // ── Supervision système ───────────────────────────────────
+    // Ces APIs varient selon les versions de DSM : chaque méthode
+    // renvoie [] en cas d'échec pour que la page se dégrade proprement.
+
+    private function tryCall(array $params): array
+    {
+        try {
+            $r = $this->call('entry.cgi', $params);
+            return ($r['success'] ?? false) ? ($r['data'] ?? []) : [];
+        } catch (Exception) {
+            return [];
+        }
+    }
+
+    /** Infos système : modèle, version DSM, uptime, température */
+    public function getSystemInfo(): array
+    {
+        return $this->tryCall([
+            'api' => 'SYNO.Core.System', 'version' => '1', 'method' => 'info',
+        ]);
+    }
+
+    /** Charge CPU + mémoire en temps réel */
+    public function getUtilization(): array
+    {
+        return $this->tryCall([
+            'api' => 'SYNO.Core.System.Utilization', 'version' => '1', 'method' => 'get',
+        ]);
+    }
+
+    /** Volumes et disques (espace utilisé / total, état, température) */
+    public function getStorage(): array
+    {
+        $d = $this->tryCall([
+            'api' => 'SYNO.Storage.CGI.Storage', 'version' => '1', 'method' => 'load_info',
+        ]);
+        if (!$d) {
+            $d = $this->tryCall([
+                'api' => 'SYNO.Core.Storage.Volume', 'version' => '1', 'method' => 'list',
+            ]);
+        }
+        return $d;
+    }
+
+    /** Connexions en cours (qui est connecté) */
+    public function getConnections(): array
+    {
+        $d = $this->tryCall([
+            'api' => 'SYNO.Core.CurrentConnection', 'version' => '1', 'method' => 'list',
+            'offset' => '0', 'limit' => '200',
+        ]);
+        return $d['items'] ?? $d['connections'] ?? $d['data'] ?? (is_array($d) ? $d : []);
+    }
+
+    /** Tâches Hyper Backup et leur dernier résultat */
+    public function getBackupTasks(): array
+    {
+        foreach ([
+            ['api' => 'SYNO.Backup.Task',       'version' => '1', 'method' => 'list'],
+            ['api' => 'SYNO.SDS.Backup.Client.Common.Statistic', 'version' => '1', 'method' => 'get'],
+        ] as $p) {
+            $d = $this->tryCall($p);
+            if (!empty($d['task_list'])) return $d['task_list'];
+            if (!empty($d['tasks']))     return $d['tasks'];
+        }
+        return [];
+    }
+
     // ── Groupes ───────────────────────────────────────────────
 
     public function listGroups(): array
