@@ -1,0 +1,10 @@
+# Seuls les fichiers PHP sont accessibles directement
+<Files "*.php">
+    Allow from all
+</Files>
+
+# Bloquer l'accès direct à tous les autres fichiers
+<FilesMatch "^(?!.*\.php$).*$">
+    Order allow,deny
+    Deny from all
+</FilesMatch>

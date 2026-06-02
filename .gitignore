@@ -1,0 +1,12 @@
+# Credentials — NE JAMAIS COMMITTER
+config.php
+
+# Données dynamiques
+data/notif_log.json
+data/links.json
+
+# IDE / OS
+.claude/
+.DS_Store
+*.local.json
+Archive.zip

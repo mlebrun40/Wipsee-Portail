@@ -1,0 +1,195 @@
+<?php
+// ============================================================
+//  Client Synology DSM API
+//  Utilisé pour créer / modifier / supprimer des comptes DSM
+//  (LDAP brut ne fonctionne pas pour l'écriture sur Synology)
+// ============================================================
+class SynologyDsmApi
+{
+    private string $sid  = '';
+    private string $base = '';
+
+    public function __construct(string $url)
+    {
+        $this->base = rtrim($url, '/') . '/webapi';
+    }
+
+    // ── Auth ──────────────────────────────────────────────────
+
+    public function login(string $user, string $pass): void
+    {
+        $r = $this->call('auth.cgi', [
+            'api'     => 'SYNO.API.Auth',
+            'version' => '7',
+            'method'  => 'login',
+            'account' => $user,
+            'passwd'  => $pass,
+            'session' => 'PortailWipsee',
+            'format'  => 'sid',
+        ]);
+
+        if (!($r['success'] ?? false)) {
+            $code = (int)($r['error']['code'] ?? 0);
+            throw new RuntimeException(match($code) {
+                400     => 'Compte admin DSM invalide',
+                401     => 'Compte admin désactivé',
+                403     => '2FA requis sur le compte DSM admin',
+                404     => 'IP bannie temporairement par DSM',
+                default => "Login DSM échoué (code $code) — vérifiez DSM_USER/DSM_PASS dans config.php",
+            });
+        }
+
+        $this->sid = $r['data']['sid'];
+    }
+
+    public function logout(): void
+    {
+        if (!$this->sid) return;
+        try {
+            $this->call('auth.cgi', [
+                'api'     => 'SYNO.API.Auth',
+                'version' => '1',
+                'method'  => 'logout',
+                'session' => 'PortailWipsee',
+            ]);
+        } catch (Exception) {}
+        $this->sid = '';
+    }
+
+    // ── Utilisateurs ──────────────────────────────────────────
+
+    public function createUser(
+        string $name,
+        string $password,
+        string $fullName   = '',
+        string $email      = '',
+        string $description= ''
+    ): void {
+        $r = $this->call('entry.cgi', [
+            'api'              => 'SYNO.Core.User',
+            'version'          => '1',
+            'method'           => 'create',
+            'name'             => $name,
+            'password'         => $password,
+            'email'            => $email,
+            'description'      => $description ?: $fullName,
+            'expire'           => 'never',
+            'cannot_chg_passwd'=> 'false',
+            'pwdchange_forced' => 'false',
+            'notify_by_email'  => 'false',
+            'send_notify'      => 'false',
+        ]);
+
+        if (!($r['success'] ?? false)) {
+            $code = (int)($r['error']['code'] ?? 0);
+            throw new RuntimeException(match($code) {
+                40001   => "L'identifiant « $name » est déjà utilisé",
+                40002   => 'Mot de passe trop court ou non conforme à la politique DSM',
+                40003   => 'Mot de passe invalide',
+                default => "Création échouée (code DSM $code)",
+            });
+        }
+    }
+
+    public function modifyUser(string $name, array $params): void
+    {
+        $params['api']     = 'SYNO.Core.User';
+        $params['version'] = '1';
+        $params['method']  = 'set';
+        $params['name']    = $name;
+
+        $r = $this->call('entry.cgi', $params);
+
+        if (!($r['success'] ?? false)) {
+            $code = (int)($r['error']['code'] ?? 0);
+            throw new RuntimeException(match($code) {
+                40002, 40003 => 'Mot de passe non conforme à la politique DSM',
+                default      => "Modification échouée (code DSM $code)",
+            });
+        }
+    }
+
+    public function deleteUser(string $name): void
+    {
+        $r = $this->call('entry.cgi', [
+            'api'     => 'SYNO.Core.User',
+            'version' => '1',
+            'method'  => 'delete',
+            'name'    => json_encode([$name]),
+        ]);
+
+        if (!($r['success'] ?? false)) {
+            throw new RuntimeException(
+                'Suppression échouée (code DSM ' . ($r['error']['code'] ?? '?') . ')'
+            );
+        }
+    }
+
+    // ── Groupes ───────────────────────────────────────────────
+
+    public function listGroups(): array
+    {
+        $r = $this->call('entry.cgi', [
+            'api'     => 'SYNO.Core.Group',
+            'version' => '1',
+            'method'  => 'list',
+            'offset'  => '0',
+            'limit'   => '200',
+        ]);
+        return $r['data']['groups'] ?? [];
+    }
+
+    public function addUserToGroup(string $group, string $user): void
+    {
+        $this->call('entry.cgi', [
+            'api'     => 'SYNO.Core.Group.Member',
+            'version' => '1',
+            'method'  => 'add',
+            'name'    => $group,
+            'members' => json_encode([$user]),
+        ]);
+    }
+
+    public function removeUserFromGroup(string $group, string $user): void
+    {
+        $this->call('entry.cgi', [
+            'api'     => 'SYNO.Core.Group.Member',
+            'version' => '1',
+            'method'  => 'delete',
+            'name'    => $group,
+            'members' => json_encode([$user]),
+        ]);
+    }
+
+    // ── HTTP ──────────────────────────────────────────────────
+
+    private function call(string $cgi, array $params): array
+    {
+        if ($this->sid) $params['_sid'] = $this->sid;
+
+        $ch = curl_init($this->base . '/' . $cgi);
+        curl_setopt_array($ch, [
+            CURLOPT_POST           => true,
+            CURLOPT_POSTFIELDS     => http_build_query($params),
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT        => 12,
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYHOST => 0,
+        ]);
+
+        $raw  = curl_exec($ch);
+        $err  = curl_error($ch);
+        $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($err)      throw new RuntimeException("cURL [$cgi]: $err");
+        if ($code >= 500) throw new RuntimeException("DSM a renvoyé HTTP $code");
+
+        $data = json_decode($raw, true);
+        if (!is_array($data)) {
+            throw new RuntimeException("Réponse DSM non-JSON : " . mb_substr($raw, 0, 200));
+        }
+
+        return $data;
+    }
+}
