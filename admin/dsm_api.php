@@ -269,6 +269,36 @@ class SynologyDsmApi
         return [];
     }
 
+    /**
+     * Quotas disque par utilisateur.
+     * Retourne un map [username => ['used'=>octets, 'limit'=>octets|0, 'volume'=>...]].
+     * Nécessite que les quotas utilisateur soient activés sur le volume DSM.
+     */
+    public function getQuotas(): array
+    {
+        $d = $this->tryCall([
+            'api' => 'SYNO.Core.Quota', 'version' => '1', 'method' => 'list',
+            'offset' => '0', 'limit' => '500',
+        ]);
+        $rows = $d['items'] ?? $d['quotas'] ?? (is_array($d) ? $d : []);
+
+        $map = [];
+        foreach ((array)$rows as $q) {
+            if (!is_array($q)) continue;
+            $name = $q['user'] ?? $q['name'] ?? '';
+            if (!$name) continue;
+            // DSM renvoie souvent les tailles en Mo
+            $usedMb  = (float)($q['used_size']  ?? $q['used']  ?? 0);
+            $limitMb = (float)($q['quota']      ?? $q['limit'] ?? 0);
+            $map[$name] = [
+                'used'   => $usedMb  * 1048576,
+                'limit'  => $limitMb * 1048576,
+                'volume' => $q['volume'] ?? $q['share'] ?? '',
+            ];
+        }
+        return $map;
+    }
+
     // ── Groupes ───────────────────────────────────────────────
 
     public function listGroups(): array

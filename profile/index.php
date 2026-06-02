@@ -109,6 +109,24 @@ $isAdmin   = pf_is_admin($user);
 $groups    = $user['groups'] ?? [];
 $loggedAt  = $user['logged_at'] ?? time();
 $fullName  = trim($user['firstname'] . ' ' . $user['lastname']) ?: $username;
+
+// ── Quota disque de l'utilisateur ─────────────────────────────
+$quota = null;
+if ($dsmEnabled) {
+    try {
+        $dsmQ = new SynologyDsmApi(DSM_URL);
+        $dsmQ->login(DSM_USER, DSM_PASS);
+        $all  = $dsmQ->getQuotas();
+        $dsmQ->logout();
+        if (isset($all[$username])) $quota = $all[$username];
+    } catch (Exception) {}
+}
+function pf_bytes($b): string {
+    $b = (float)$b;
+    if ($b <= 0) return '0 o';
+    $u = ['o','Ko','Mo','Go','To']; $i = min((int)floor(log($b,1024)), 4);
+    return round($b / (1024 ** $i), 1) . ' ' . $u[$i];
+}
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -349,6 +367,40 @@ $fullName  = trim($user['firstname'] . ' ' . $user['lastname']) ?: $username;
                 <?php endif; ?>
             </div>
         </div>
+
+        <?php if ($quota !== null): ?>
+        <!-- Stockage / quota -->
+        <div class="card">
+            <div class="card-header">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+                Mon espace de stockage
+            </div>
+            <div class="card-body">
+                <?php
+                $qUsed  = $quota['used']  ?? 0;
+                $qLimit = $quota['limit'] ?? 0;
+                $qPct   = $qLimit > 0 ? min(100, round($qUsed / $qLimit * 100)) : 0;
+                $qCol   = $qPct >= 90 ? 'var(--red)' : ($qPct >= 70 ? 'var(--orange)' : 'var(--green)');
+                ?>
+                <div class="info-row">
+                    <span class="info-label">Espace utilisé</span>
+                    <span class="info-value"><?= pf_bytes($qUsed) ?></span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Quota</span>
+                    <span class="info-value"><?= $qLimit > 0 ? pf_bytes($qLimit) : 'Illimité' ?></span>
+                </div>
+                <?php if ($qLimit > 0): ?>
+                <div style="margin-top:1rem">
+                    <div style="height:10px;background:#eef2f8;border-radius:999px;overflow:hidden">
+                        <div style="height:100%;width:<?= $qPct ?>%;background:<?= $qCol ?>;border-radius:999px;transition:width .4s"></div>
+                    </div>
+                    <p style="font-size:.78rem;color:var(--text-light);margin-top:.4rem"><?= $qPct ?>% de votre quota utilisé</p>
+                </div>
+                <?php endif; ?>
+            </div>
+        </div>
+        <?php endif; ?>
 
     </div>
 

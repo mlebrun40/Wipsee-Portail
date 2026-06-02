@@ -421,6 +421,7 @@ if ($dsmEnabled) {
         $dsm2    = new SynologyDsmApi(DSM_URL);
         $dsm2->login(DSM_USER, DSM_PASS);
         $dsmList = $dsm2->listUsers();
+        $quotas  = $dsm2->getQuotas();
         $dsm2->logout();
 
         foreach ($dsmList as $u) {
@@ -461,6 +462,7 @@ if ($dsmEnabled) {
                 'groups' => $grps,
                 'status' => $status,
                 'expiry' => $expiryDate,
+                'quota'  => $quotas[$uid] ?? null,
             ];
         }
 
@@ -477,6 +479,12 @@ if ($dsmEnabled) {
 
 function adm_initials(string $fname, string $lname): string {
     return strtoupper(($fname[0] ?? '') . ($lname[0] ?? ''));
+}
+function adm_bytes($b): string {
+    $b = (float)$b;
+    if ($b <= 0) return '0 o';
+    $u = ['o','Ko','Mo','Go','To']; $i = min((int)floor(log($b,1024)), 4);
+    return round($b / (1024 ** $i), 1) . ' ' . $u[$i];
 }
 
 // Récupère un map [uid => {fname, lname}] depuis LDAP
@@ -974,6 +982,14 @@ $sheetData  = ($sheetToken && isset($_SESSION['sheet_' . $sheetToken]))
                         <span class="status-badge st-active">● Actif</span>
                     <?php endif; ?>
                     <div style="font-size:.72rem;color:var(--text-light);margin-top:.3rem"><?= htmlspecialchars($u['email']) ?></div>
+                    <?php if (!empty($u['quota'])):
+                        $qu = $u['quota']['used'] ?? 0; $ql = $u['quota']['limit'] ?? 0;
+                        $qp = $ql > 0 ? min(100, round($qu / $ql * 100)) : 0;
+                    ?>
+                    <div style="font-size:.7rem;color:var(--text-light);margin-top:.25rem" title="Espace de stockage">
+                        💾 <?= adm_bytes($qu) ?><?= $ql > 0 ? ' / ' . adm_bytes($ql) . " ($qp%)" : '' ?>
+                    </div>
+                    <?php endif; ?>
                 </td>
                 <td>
                     <?php if (empty($u['groups'])): ?>
