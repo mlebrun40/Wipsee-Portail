@@ -42,6 +42,19 @@ $showAll = ($limit === 0);
 // ── Extensions autorisées ─────────────────────────────────────
 $allowedExt = ['pdf', 'jpg', 'jpeg', 'png', 'tif', 'tiff'];
 
+// ── Création auto du dossier SCAN confidentiel si absent ──────
+// Si le home de l'utilisateur existe mais pas son sous-dossier SCAN,
+// on le crée automatiquement (le process web doit avoir le droit d'écrire).
+$dirCreated = false;
+if ($type === 'confidentiel' && !is_dir($scanDir)) {
+    $homeDir = dirname($scanDir); // /volume1/homes/{username}
+    if (is_dir($homeDir) && is_writable($homeDir)) {
+        if (@mkdir($scanDir, 0700, true)) {
+            $dirCreated = true;
+        }
+    }
+}
+
 // ── Lecture du dossier ────────────────────────────────────────
 $files     = [];
 $dirOk     = is_dir($scanDir) && is_readable($scanDir);
@@ -466,7 +479,15 @@ function initials_scan(array $u): string {
             <rect x="6" y="14" width="12" height="8"/>
         </svg>
         <h2>Aucun scan trouvé</h2>
+        <?php if ($type === 'confidentiel' && $dirCreated): ?>
+        <p>Votre dossier personnel <strong>SCAN</strong> vient d'être créé.<br>
+           Numérisez un document vers ce dossier et il apparaîtra ici.</p>
+        <?php elseif ($type === 'confidentiel'): ?>
+        <p>Votre dossier personnel <strong>SCAN</strong> est vide.<br>
+           Les documents que vous y déposez restent strictement privés.</p>
+        <?php else: ?>
         <p>Le dossier est vide. Les fichiers apparaîtront ici après numérisation.</p>
+        <?php endif; ?>
     </div>
 
     <?php else: ?>

@@ -494,56 +494,165 @@ function initials(array $user): string {
             margin-top: 0.125rem;
         }
 
-        /* ── Login page ─────────────────────────────────────────── */
-        .login-wrap {
-            min-height: calc(100vh - 68px);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 2rem 1.5rem;
-        }
-
-        .login-card {
-            width: 100%;
-            max-width: 440px;
-            background: var(--white);
-            border: 1px solid var(--border);
-            border-radius: 24px;
-            padding: 3rem 2.5rem;
-            box-shadow: var(--shadow-lg);
-            animation: fadeUp 0.5s cubic-bezier(0.4, 0, 0.2, 1) both;
-        }
-
+        /* ══ Page de connexion — split screen ══════════════════════ */
         @keyframes fadeUp {
             from { opacity: 0; transform: translateY(24px); }
             to   { opacity: 1; transform: translateY(0); }
         }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes spin    { to { transform: rotate(360deg); } }
+        @keyframes spinRev { to { transform: rotate(-360deg); } }
+        @keyframes floaty {
+            0%,100% { transform: translateY(0); }
+            50%     { transform: translateY(-10px); }
+        }
 
-        .login-logo {
+        .login-split {
+            display: grid;
+            grid-template-columns: 1.1fr 0.9fr;
+            min-height: 100vh;
+        }
+
+        /* ── Panneau gauche (bleu EU) ──────────────────────────── */
+        .login-brand {
+            position: relative;
+            background:
+                radial-gradient(circle at 30% 20%, rgba(240,193,48,0.12), transparent 45%),
+                linear-gradient(150deg, #001A4D 0%, var(--blue-deep) 45%, var(--blue-mid) 100%);
+            color: #fff;
             display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: clamp(2.5rem, 6vw, 5rem);
+            overflow: hidden;
+        }
+
+        /* Étoiles flottantes en fond */
+        .login-brand::before,
+        .login-brand::after {
+            content: '';
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+        }
+        .login-brand::before {
+            width: 420px; height: 420px;
+            right: -140px; top: -100px;
+            background: radial-gradient(circle, rgba(255,255,255,0.06), transparent 70%);
+        }
+        .login-brand::after {
+            width: 300px; height: 300px;
+            left: -120px; bottom: -80px;
+            background: radial-gradient(circle, rgba(240,193,48,0.10), transparent 70%);
+        }
+
+        .brand-inner { position: relative; z-index: 2; max-width: 460px; }
+
+        .brand-logo {
+            background: #fff;
+            border-radius: 14px;
+            padding: 0.6rem 1rem;
+            display: inline-flex;
+            margin-bottom: 2.5rem;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+        }
+        .brand-logo img { height: 40px; width: auto; display: block; }
+
+        .brand-title {
+            font-family: 'Playfair Display', serif;
+            font-size: clamp(2rem, 3.5vw, 3rem);
+            font-weight: 700;
+            line-height: 1.1;
+            margin-bottom: 1.25rem;
+        }
+        .brand-title em { font-style: italic; color: var(--gold); }
+
+        .brand-text {
+            font-size: 1.0625rem;
+            line-height: 1.6;
+            color: rgba(255,255,255,0.78);
+            font-weight: 300;
+            margin-bottom: 2.5rem;
+        }
+
+        .brand-features { display: flex; flex-direction: column; gap: 1rem; }
+        .brand-feature {
+            display: flex;
+            align-items: center;
+            gap: 0.875rem;
+            font-size: 0.9375rem;
+            color: rgba(255,255,255,0.9);
+        }
+        .brand-feature-icon {
+            width: 38px; height: 38px;
+            border-radius: 10px;
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.15);
+            display: flex; align-items: center; justify-content: center;
+            color: var(--gold);
+            flex-shrink: 0;
+        }
+
+        /* Cercle d'étoiles EU rotatif */
+        .eu-ring {
+            position: absolute;
+            right: clamp(-120px, -6vw, -60px);
+            bottom: clamp(-120px, -6vw, -60px);
+            width: 340px; height: 340px;
+            z-index: 1;
+            animation: spin 90s linear infinite;
+            opacity: 0.5;
+        }
+        .eu-ring span {
+            position: absolute;
+            top: 50%; left: 50%;
+            color: var(--gold);
+            font-size: 1.5rem;
+            animation: spinRev 90s linear infinite;
+        }
+
+        /* ── Panneau droit (formulaire) ────────────────────────── */
+        .login-panel {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: clamp(2rem, 5vw, 4rem);
+            background: var(--white);
+        }
+
+        .login-box {
+            width: 100%;
+            max-width: 380px;
+            animation: fadeUp 0.6s cubic-bezier(0.4,0,0.2,1) both;
+        }
+
+        .login-box-logo {
+            display: none; /* visible seulement en mobile */
             justify-content: center;
             margin-bottom: 2rem;
         }
+        .login-box-logo img { height: 46px; }
 
-        .login-logo img {
-            height: 52px;
-            width: auto;
+        .login-eyebrow {
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: var(--blue-mid);
+            margin-bottom: 0.6rem;
         }
-
         .login-title {
             font-family: 'Playfair Display', serif;
-            font-size: 1.875rem;
+            font-size: 2rem;
             font-weight: 700;
-            text-align: center;
             color: var(--text-dark);
-            line-height: 1.2;
-            margin-bottom: 0.5rem;
+            line-height: 1.15;
+            margin-bottom: 0.6rem;
         }
-
         .login-subtitle {
-            text-align: center;
-            font-size: 0.875rem;
+            font-size: 0.9375rem;
             color: var(--text-light);
+            line-height: 1.55;
             margin-bottom: 2.25rem;
         }
 
@@ -564,79 +673,55 @@ function initials(array $user): string {
             text-decoration: none;
             cursor: pointer;
             transition: all var(--transition);
-            box-shadow: 0 4px 16px rgba(0, 66, 173, 0.35);
-            letter-spacing: 0.01em;
+            box-shadow: 0 6px 20px rgba(0, 66, 173, 0.35);
         }
-
         .btn-sso:hover {
-            transform: translateY(-1px);
-            box-shadow: 0 8px 24px rgba(0, 66, 173, 0.45);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 28px rgba(0, 66, 173, 0.45);
             background: linear-gradient(135deg, var(--blue-light) 0%, var(--blue-mid) 100%);
         }
-
         .btn-sso:active { transform: translateY(0); }
-
         .btn-sso-icon {
-            width: 28px;
-            height: 28px;
+            width: 28px; height: 28px;
             background: rgba(255,255,255,0.2);
-            border-radius: 6px;
+            border-radius: 7px;
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        .login-secure {
             display: flex;
             align-items: center;
             justify-content: center;
-        }
-
-        .login-divider {
-            display: flex;
-            align-items: center;
-            gap: 1rem;
-            margin: 1.5rem 0;
-        }
-
-        .login-divider::before,
-        .login-divider::after {
-            content: '';
-            flex: 1;
-            height: 1px;
-            background: var(--border);
-        }
-
-        .login-divider span {
-            font-size: 0.75rem;
+            gap: 0.5rem;
+            margin-top: 1.25rem;
+            font-size: 0.8125rem;
             color: var(--text-light);
-            white-space: nowrap;
         }
+        .login-secure svg { color: #22C55E; }
 
         .login-info {
+            margin-top: 2rem;
             background: rgba(240, 193, 48, 0.08);
             border: 1px solid rgba(240, 193, 48, 0.3);
             border-radius: var(--radius-sm);
-            padding: 0.875rem 1rem;
+            padding: 1rem 1.125rem;
             font-size: 0.8125rem;
             color: var(--text-mid);
-            line-height: 1.5;
+            line-height: 1.55;
         }
-
         .login-info strong { color: var(--text-dark); }
 
-        /* Etoiles EU décoratives login */
-        .eu-flag-strip {
-            display: flex;
-            justify-content: center;
-            gap: 0.5rem;
-            margin-bottom: 1.75rem;
-        }
-
-        .eu-flag-strip span {
-            color: var(--gold);
-            font-size: 1rem;
-        }
-
         .login-footer {
-            text-align: center;
-            margin-top: 2rem;
+            margin-top: 2.5rem;
             font-size: 0.75rem;
             color: var(--text-light);
+        }
+
+        @media (max-width: 860px) {
+            .login-split { grid-template-columns: 1fr; }
+            .login-brand { display: none; }
+            .login-box-logo { display: flex; }
+            .login-panel { min-height: 100vh; }
         }
 
         /* ── Dashboard animations ───────────────────────────────── */
@@ -686,8 +771,9 @@ function initials(array $user): string {
 <body>
 
 <!-- ═══════════════════════════════════════════════════════════
-     HEADER
+     HEADER (masqué sur la page de connexion)
 ═══════════════════════════════════════════════════════════════ -->
+<?php if ($isLoggedIn): ?>
 <header class="header">
     <div class="header-inner">
         <a class="header-logo" href="/">
@@ -717,14 +803,11 @@ function initials(array $user): string {
                 </svg>
                 Déconnexion
             </a>
-            <?php else: ?>
-            <a href="<?= htmlspecialchars(SSO_LOGIN_URL) ?>" class="btn-sso" style="width:auto;padding:0.6rem 1.25rem;font-size:0.875rem;box-shadow:none;">
-                Se connecter
-            </a>
             <?php endif; ?>
         </div>
     </div>
 </header>
+<?php endif; ?>
 
 
 <!-- ═══════════════════════════════════════════════════════════
@@ -813,62 +896,108 @@ function initials(array $user): string {
 
 <?php else: ?>
 
-<!-- ─── PAGE DE CONNEXION ─────────────────────────────────────── -->
-<div class="login-wrap">
-    <div class="login-card">
+<!-- ─── PAGE DE CONNEXION (split screen) ─────────────────────── -->
+<div class="login-split">
 
-        <div class="login-logo">
-            <img src="<?= htmlspecialchars(APP_LOGO) ?>"
-                 alt="<?= htmlspecialchars(APP_NAME) ?>"
-                 onerror="this.style.display='none'">
+    <!-- Panneau gauche : identité visuelle -->
+    <aside class="login-brand">
+        <!-- Cercle d'étoiles EU rotatif -->
+        <div class="eu-ring" aria-hidden="true">
+            <?php for ($i = 0; $i < 12; $i++): ?>
+            <span style="transform: rotate(<?= $i * 30 ?>deg) translateY(-160px);">★</span>
+            <?php endfor; ?>
         </div>
 
-        <div class="eu-flag-strip" aria-hidden="true">
-            ★ ★ ★ ★ ★ ★ ★ ★ ★ ★ ★ ★
-        </div>
-
-        <h1 class="login-title">Portail d'accès</h1>
-        <p class="login-subtitle">
-            Connectez-vous avec votre compte associatif<br>
-            pour accéder à vos outils.
-        </p>
-
-        <!-- Bouton SSO principal -->
-        <a href="<?= htmlspecialchars(SSO_LOGIN_URL) ?>" class="btn-sso">
-            <div class="btn-sso-icon">
-                <?= icon('shield') ?>
+        <div class="brand-inner">
+            <div class="brand-logo">
+                <img src="<?= htmlspecialchars(APP_LOGO) ?>"
+                     alt="<?= htmlspecialchars(APP_NAME) ?>"
+                     onerror="this.parentElement.style.display='none'">
             </div>
-            Se connecter avec le SSO
-        </a>
 
-        <div class="login-divider">
-            <span>Authentification sécurisée</span>
-        </div>
+            <h1 class="brand-title">
+                Votre espace<br><em>numérique</em> associatif
+            </h1>
+            <p class="brand-text">
+                Tous vos outils, documents et services réunis en un seul endroit,
+                accessibles en toute sécurité avec votre compte unique.
+            </p>
 
-        <div class="login-info">
-            <strong>Première connexion ?</strong> Utilisez vos identifiants LDAP habituels.
-            En cas de problème, contactez votre administrateur ou écrivez à
-            <a href="mailto:support@wipsee.fr" style="color:var(--blue-mid);">support@wipsee.fr</a>.
+            <div class="brand-features">
+                <div class="brand-feature">
+                    <span class="brand-feature-icon"><?= icon('shield') ?></span>
+                    Connexion unique sécurisée (SSO)
+                </div>
+                <div class="brand-feature">
+                    <span class="brand-feature-icon"><?= icon('scan') ?></span>
+                    Vos documents scannés, publics et privés
+                </div>
+                <div class="brand-feature">
+                    <span class="brand-feature-icon"><?= icon('globe') ?></span>
+                    Les ressources européennes à portée de clic
+                </div>
+            </div>
         </div>
+    </aside>
 
-        <div class="login-footer">
-            <?= htmlspecialchars(APP_NAME) ?> &middot; Portail v<?= APP_VERSION ?>
+    <!-- Panneau droit : connexion -->
+    <main class="login-panel">
+        <div class="login-box">
+
+            <div class="login-box-logo">
+                <img src="<?= htmlspecialchars(APP_LOGO) ?>"
+                     alt="<?= htmlspecialchars(APP_NAME) ?>"
+                     onerror="this.style.display='none'">
+            </div>
+
+            <p class="login-eyebrow">Portail associatif</p>
+            <h2 class="login-title">Bienvenue</h2>
+            <p class="login-subtitle">
+                Connectez-vous avec votre compte
+                <strong style="color:var(--text-mid)"><?= htmlspecialchars(APP_NAME) ?></strong>
+                pour accéder à vos outils.
+            </p>
+
+            <a href="<?= htmlspecialchars(SSO_LOGIN_URL) ?>" class="btn-sso">
+                <span class="btn-sso-icon"><?= icon('shield') ?></span>
+                Se connecter
+            </a>
+
+            <div class="login-secure">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/>
+                </svg>
+                Authentification chiffrée via Synology SSO
+            </div>
+
+            <div class="login-info">
+                <strong>Besoin d'un accès ?</strong>
+                Rapprochez-vous de votre référent à la Maison de l'Europe
+                pour qu'il crée votre compte et vous remette vos identifiants.
+            </div>
+
+            <p class="login-footer">
+                <?= htmlspecialchars(APP_NAME) ?> &middot; v<?= APP_VERSION ?>
+            </p>
         </div>
-    </div>
+    </main>
+
 </div>
 
 <?php endif; ?>
 
 
 <!-- ═══════════════════════════════════════════════════════════
-     FOOTER
+     FOOTER (masqué sur la page de connexion)
 ═══════════════════════════════════════════════════════════════ -->
+<?php if ($isLoggedIn): ?>
 <footer class="footer">
     <span class="footer-copy">
         &copy; <?= date('Y') ?> <?= htmlspecialchars(APP_NAME) ?> &mdash; Tous droits réservés
     </span>
     <span class="footer-version">v<?= APP_VERSION ?></span>
 </footer>
+<?php endif; ?>
 
 </body>
 </html>
