@@ -106,6 +106,15 @@ function update_groups($conn, string $uid, array $allGroups, array $selected): v
     }
 }
 
+// Génère un mot de passe mémorisable (ex : CalmePrairie37!)
+function gen_memorable_password(): string
+{
+    $a = ['Bleu','Vert','Clair','Grand','Vif','Fort','Beau','Calme','Libre','Doux','Sage','Gai','Vrai','Pur','Brun','Rose'];
+    $b = ['Soleil','Nuage','Foret','Ocean','Oiseau','Fleuve','Vallee','Etoile','Colline','Prairie','Jardin','Riviere','Montagne','Lumiere'];
+    $s = ['!','@','#','$','&'];
+    return $a[array_rand($a)] . $b[array_rand($b)] . random_int(10, 99) . $s[array_rand($s)];
+}
+
 // ── Flags de configuration ─────────────────────────────────────
 $ldapEnabled = defined('LDAP_BIND_PW') && LDAP_BIND_PW !== '';
 $dsmEnabled  = defined('DSM_PASS')    && DSM_PASS    !== '';
@@ -137,6 +146,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $ldapEnabled) {
                 $fname = trim($_POST['fname'] ?? '');
                 $lname = trim($_POST['lname'] ?? '');
                 $pass  = $_POST['password'] ?? '';
+                $expire = trim($_POST['expire'] ?? '');
                 $selectedGroups = (array)($_POST['groups'] ?? []);
 
                 if (!$uid)   throw new RuntimeException('L\'identifiant est obligatoire.');
@@ -147,13 +157,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $ldapEnabled) {
                     throw new RuntimeException('DSM_PASS non configuré dans config.php.');
                 }
 
+                // Date d'expiration (stagiaires) : valide le format AAAA-MM-JJ
+                $expireParam = 'never';
+                if ($expire !== '') {
+                    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $expire)) {
+                        throw new RuntimeException('Date d\'expiration invalide.');
+                    }
+                    $expireParam = $expire;
+                }
+
                 // 1. Créer le compte via l'API Synology DSM
                 $dsm = new SynologyDsmApi(DSM_URL);
                 $dsm->login(DSM_USER, DSM_PASS);
                 $dsm->createUser(
                     $uid, $pass,
                     trim("$fname $lname"),
-                    $uid . '@' . (defined('MAIL_DOMAIN') ? MAIL_DOMAIN : 'wipseeconnect.eu')
+                    $uid . '@' . (defined('MAIL_DOMAIN') ? MAIL_DOMAIN : 'wipseeconnect.eu'),
+                    '',
+                    $expireParam
                 );
                 $dsm->logout();
 
@@ -251,6 +272,90 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $ldapEnabled) {
                 header('Location: users.php'); exit;
             }
 
+            // ── Désactiver / Réactiver (via API DSM) ──────────
+            if ($action === 'disable' || $action === 'enable') {
+                $uid = trim($_POST['uid'] ?? '');
+                if (!$uid) throw new RuntimeException('UID manquant.');
+                if ($action === 'disable' && $uid === ($me['username'] ?? '')) {
+                    throw new RuntimeException('Vous ne pouvez pas désactiver votre propre compte.');
+                }
+                if (!defined('DSM_PASS') || DSM_PASS === '') {
+                    throw new RuntimeException('DSM_PASS non configuré dans config.php.');
+                }
+                $dsm = new SynologyDsmApi(DSM_URL);
+                $dsm->login(DSM_USER, DSM_PASS);
+                if ($action === 'disable') $dsm->disableUser($uid);
+                else                        $dsm->enableUser($uid);
+                $dsm->logout();
+
+                $msg = $action === 'disable' ? "désactivé" : "réactivé";
+                $_SESSION['users_flash'] = ["Compte « $uid » $msg.", 'success'];
+                ldap_close($conn);
+                header('Location: users.php'); exit;
+            }
+
+            // ── Réinitialiser le mot de passe (via API DSM) ───
+            if ($action === 'reset_password') {
+                $uid = trim($_POST['uid'] ?? '');
+                if (!$uid) throw new RuntimeException('UID manquant.');
+                if (!defined('DSM_PASS') || DSM_PASS === '') {
+                    throw new RuntimeException('DSM_PASS non configuré dans config.php.');
+                }
+
+                // Génère un mot de passe mémorisable (même logique que le JS)
+                $newPass = gen_memorable_password();
+
+                $dsm = new SynologyDsmApi(DSM_URL);
+                $dsm->login(DSM_USER, DSM_PASS);
+                $dsm->modifyUser($uid, ['password' => $newPass]);
+                $dsm->logout();
+
+                // Récupère prénom/nom depuis LDAP pour la fiche
+                $names = ldap_get_names($conn);
+                $n     = $names[$uid] ?? ['fname' => '', 'lname' => ''];
+
+                $sheetToken = bin2hex(random_bytes(16));
+                $_SESSION['sheet_' . $sheetToken] = [
+                    'uid'      => $uid,
+                    'fname'    => $n['fname'] ?? '',
+                    'lname'    => $n['lname'] ?? '',
+                    'email'    => $uid . '@' . (defined('MAIL_DOMAIN') ? MAIL_DOMAIN : 'wipseeconnect.eu'),
+                    'password' => $newPass,
+                    'groups'   => get_user_groups(ldap_get_groups($conn), $uid),
+                    'created'  => time(),
+                    'reset'    => true,
+                ];
+                $_SESSION['users_flash'] = ["Mot de passe de « $uid » réinitialisé. Imprimez la nouvelle fiche.", 'success'];
+                ldap_close($conn);
+                header('Location: users.php?sheet=' . $sheetToken); exit;
+            }
+
+            // ── Définir une date d'expiration (via API DSM) ───
+            if ($action === 'set_expiry') {
+                $uid    = trim($_POST['uid'] ?? '');
+                $expire = trim($_POST['expire'] ?? '');
+                if (!$uid) throw new RuntimeException('UID manquant.');
+                if (!defined('DSM_PASS') || DSM_PASS === '') {
+                    throw new RuntimeException('DSM_PASS non configuré dans config.php.');
+                }
+                $dsm = new SynologyDsmApi(DSM_URL);
+                $dsm->login(DSM_USER, DSM_PASS);
+                if ($expire === '') {
+                    $dsm->enableUser($uid); // retire l'expiration
+                    $msg = "L'expiration du compte « $uid » a été retirée.";
+                } else {
+                    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $expire)) {
+                        throw new RuntimeException('Date d\'expiration invalide.');
+                    }
+                    $dsm->setUserExpiry($uid, $expire);
+                    $msg = "Le compte « $uid » expirera le " . date('d/m/Y', strtotime($expire)) . ".";
+                }
+                $dsm->logout();
+                $_SESSION['users_flash'] = [$msg, 'success'];
+                ldap_close($conn);
+                header('Location: users.php'); exit;
+            }
+
             ldap_close($conn);
 
         } catch (RuntimeException $e) {
@@ -335,6 +440,18 @@ if ($dsmEnabled) {
             // Groupes : fournis par DSM si additional a fonctionné, sinon LDAP
             $grps   = $u['groups'] ?? get_user_groups($groups, $uid);
 
+            // Statut du compte d'après le champ "expired" de DSM :
+            //   "now"/true → désactivé ; "normal"/"never"/false → actif ;
+            //   date → expire à cette date
+            $exp = $u['expired'] ?? 'normal';
+            if ($exp === true || $exp === 'now') {
+                $status = 'disabled'; $expiryDate = '';
+            } elseif (is_string($exp) && preg_match('/^\d{4}-\d{2}-\d{2}/', $exp)) {
+                $status = 'expires'; $expiryDate = substr($exp, 0, 10);
+            } else {
+                $status = 'active'; $expiryDate = '';
+            }
+
             $users[] = [
                 'uid'    => $uid,
                 'fname'  => $fname,
@@ -342,6 +459,8 @@ if ($dsmEnabled) {
                 'cn'     => $desc ?: $uid,
                 'email'  => $email,
                 'groups' => $grps,
+                'status' => $status,
+                'expiry' => $expiryDate,
             ];
         }
 
@@ -544,7 +663,22 @@ $sheetData  = ($sheetToken && isset($_SESSION['sheet_' . $sheetToken]))
         .u-email{ font-size:.8rem; color:var(--text-mid); }
         .group-tag { display:inline-block; background:rgba(0,66,173,.08); border:1px solid rgba(0,66,173,.15); color:var(--blue); font-size:.68rem; font-weight:700; padding:.15rem .5rem; border-radius:999px; margin:.1rem; }
         .group-tag.admin { background:rgba(240,193,48,.15); border-color:rgba(240,193,48,.4); color:#7A5A00; }
-        .td-actions { display:flex; gap:.375rem; align-items:center; }
+        .td-actions { display:flex; gap:.375rem; align-items:center; flex-wrap:wrap; }
+
+        /* Badges de statut */
+        .status-badge { display:inline-block; font-size:.72rem; font-weight:700; padding:.2rem .6rem; border-radius:999px; white-space:nowrap; }
+        .st-active   { background:#dcfce7; color:#15803d; }
+        .st-disabled { background:#fee2e2; color:#b91c1c; }
+        .st-expires  { background:#fef9c3; color:#854d0e; }
+
+        /* Modal expiration */
+        .modal-overlay { position:fixed; inset:0; background:rgba(13,27,62,.45); backdrop-filter:blur(2px); display:none; align-items:center; justify-content:center; z-index:1000; }
+        .modal-overlay.open { display:flex; }
+        .modal { background:#fff; border-radius:var(--radius); box-shadow:0 24px 64px rgba(0,41,122,.3); width:100%; max-width:420px; overflow:hidden; animation:modalIn .2s ease both; }
+        @keyframes modalIn { from{opacity:0;transform:translateY(12px) scale(.98)} to{opacity:1;transform:none} }
+        .modal-header { background:linear-gradient(135deg,var(--blue-deep),var(--blue)); padding:1.1rem 1.5rem; color:#fff; font-weight:700; font-size:.95rem; }
+        .modal-body { padding:1.5rem; }
+        .modal-actions { display:flex; gap:.6rem; justify-content:flex-end; margin-top:1.25rem; }
 
         .empty-state { padding:3rem; text-align:center; color:var(--text-light); }
         .empty-state p { margin-top:.5rem; font-size:.875rem; }
@@ -603,7 +737,10 @@ $sheetData  = ($sheetToken && isset($_SESSION['sheet_' . $sheetToken]))
             </div>
             <div>
                 <p style="color:#fff;font-weight:700;font-size:.9375rem">
-                    Compte <?= htmlspecialchars($sheetData['fname'] . ' ' . mb_strtoupper($sheetData['lname'])) ?> créé
+                    <?php $who = trim($sheetData['fname'] . ' ' . mb_strtoupper($sheetData['lname'])) ?: $sheetData['uid']; ?>
+                    <?= !empty($sheetData['reset'])
+                        ? 'Mot de passe de ' . htmlspecialchars($who) . ' réinitialisé'
+                        : 'Compte ' . htmlspecialchars($who) . ' créé' ?>
                 </p>
                 <p style="color:rgba(255,255,255,.7);font-size:.8rem;margin-top:.15rem">
                     Imprimez la fiche d'accès pour la remettre à l'utilisateur
@@ -729,6 +866,16 @@ $sheetData  = ($sheetToken && isset($_SESSION['sheet_' . $sheetToken]))
                                value="<?= htmlspecialchars($f['lname']) ?>" placeholder="ex : LEBRUN">
                     </div>
 
+                    <?php if (!$isEdit): ?>
+                    <div class="form-group full">
+                        <label class="form-label">Date d'expiration <span style="font-weight:400;text-transform:none;color:var(--text-light)">(facultatif — idéal pour les stagiaires)</span></label>
+                        <input class="form-input" type="date" name="expire"
+                               value="<?= htmlspecialchars($f['expire'] ?? '') ?>"
+                               min="<?= date('Y-m-d', strtotime('+1 day')) ?>">
+                        <p class="form-hint">Laissez vide pour un compte permanent. Sinon, le compte se désactivera automatiquement à cette date.</p>
+                    </div>
+                    <?php endif; ?>
+
                     <?php if (!empty($groups)): ?>
                     <div class="form-group full">
                         <label class="form-label">Groupes</label>
@@ -794,7 +941,7 @@ $sheetData  = ($sheetToken && isset($_SESSION['sheet_' . $sheetToken]))
             <thead>
                 <tr>
                     <th>Utilisateur</th>
-                    <th>Email</th>
+                    <th>Statut</th>
                     <th>Groupes</th>
                     <th>Actions</th>
                 </tr>
@@ -811,7 +958,22 @@ $sheetData  = ($sheetToken && isset($_SESSION['sheet_' . $sheetToken]))
                         </div>
                     </div>
                 </td>
-                <td class="u-email"><?= htmlspecialchars($u['email']) ?></td>
+                <td>
+                    <?php
+                    $st = $u['status'] ?? 'active';
+                    if ($st === 'disabled'): ?>
+                        <span class="status-badge st-disabled">● Désactivé</span>
+                    <?php elseif ($st === 'expires'):
+                        $isPast = $u['expiry'] && strtotime($u['expiry']) < time();
+                    ?>
+                        <span class="status-badge <?= $isPast ? 'st-disabled' : 'st-expires' ?>">
+                            <?= $isPast ? '● Expiré' : '● Expire le ' . date('d/m/Y', strtotime($u['expiry'])) ?>
+                        </span>
+                    <?php else: ?>
+                        <span class="status-badge st-active">● Actif</span>
+                    <?php endif; ?>
+                    <div style="font-size:.72rem;color:var(--text-light);margin-top:.3rem"><?= htmlspecialchars($u['email']) ?></div>
+                </td>
                 <td>
                     <?php if (empty($u['groups'])): ?>
                     <span style="color:var(--text-light);font-size:.8rem">—</span>
@@ -828,7 +990,48 @@ $sheetData  = ($sheetToken && isset($_SESSION['sheet_' . $sheetToken]))
                         <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                         Modifier
                     </a>
+
+                    <!-- Expiration -->
+                    <button type="button" class="btn btn-ghost btn-sm"
+                            onclick="openExpiry('<?= htmlspecialchars(addslashes($u['uid'])) ?>', '<?= htmlspecialchars($u['expiry'] ?? '') ?>')"
+                            title="Définir une date d'expiration">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                        Expiration
+                    </button>
+
                     <?php if ($u['uid'] !== ($me['username'] ?? '')): ?>
+                    <!-- Activer / Désactiver -->
+                    <form method="POST" style="display:inline">
+                        <input type="hidden" name="csrf"   value="<?= htmlspecialchars($csrf) ?>">
+                        <input type="hidden" name="action" value="<?= ($u['status'] ?? 'active') === 'disabled' ? 'enable' : 'disable' ?>">
+                        <input type="hidden" name="uid"    value="<?= htmlspecialchars($u['uid']) ?>">
+                        <?php if (($u['status'] ?? 'active') === 'disabled'): ?>
+                        <button type="submit" class="btn btn-sm" style="background:#dcfce7;color:#15803d;border:1px solid #bbf7d0">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                            Réactiver
+                        </button>
+                        <?php else: ?>
+                        <button type="submit" class="btn btn-sm" style="background:#fef9c3;color:#854d0e;border:1px solid #fde68a"
+                                onclick="return confirm('Désactiver le compte « <?= addslashes(htmlspecialchars($u['uid'])) ?> » ?\nIl ne pourra plus se connecter mais ses données sont conservées.')">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+                            Désactiver
+                        </button>
+                        <?php endif; ?>
+                    </form>
+
+                    <!-- Réinitialiser le mot de passe -->
+                    <form method="POST" style="display:inline"
+                          onsubmit="return confirm('Réinitialiser le mot de passe de « <?= addslashes(htmlspecialchars($u['uid'])) ?> » ?\nUne nouvelle fiche imprimable sera générée.')">
+                        <input type="hidden" name="csrf"   value="<?= htmlspecialchars($csrf) ?>">
+                        <input type="hidden" name="action" value="reset_password">
+                        <input type="hidden" name="uid"    value="<?= htmlspecialchars($u['uid']) ?>">
+                        <button type="submit" class="btn btn-ghost btn-sm" title="Générer un nouveau mot de passe">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
+                            Mot de passe
+                        </button>
+                    </form>
+
+                    <!-- Supprimer -->
                     <form method="POST" style="display:inline"
                           onsubmit="return confirm('Supprimer le compte « <?= addslashes(htmlspecialchars($u['uid'])) ?> » ?\n\nCette action est irréversible.')">
                         <input type="hidden" name="csrf"   value="<?= htmlspecialchars($csrf) ?>">
@@ -852,7 +1055,45 @@ $sheetData  = ($sheetToken && isset($_SESSION['sheet_' . $sheetToken]))
 
 </div><!-- /page -->
 
+<!-- Modale : date d'expiration -->
+<div class="modal-overlay" id="expiry-modal">
+    <div class="modal">
+        <div class="modal-header">Date d'expiration du compte</div>
+        <div class="modal-body">
+            <form method="POST" action="users.php">
+                <input type="hidden" name="csrf"   value="<?= htmlspecialchars($csrf) ?>">
+                <input type="hidden" name="action" value="set_expiry">
+                <input type="hidden" name="uid"    id="expiry-uid">
+                <p style="font-size:.875rem;color:var(--text-mid);margin-bottom:1rem">
+                    Le compte <strong id="expiry-name"></strong> sera automatiquement
+                    désactivé à la date choisie. Laissez vide pour un compte permanent.
+                </p>
+                <input class="form-input" type="date" name="expire" id="expiry-date"
+                       min="<?= date('Y-m-d', strtotime('+1 day')) ?>" style="width:100%">
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-ghost" onclick="closeExpiry()">Annuler</button>
+                    <button type="submit" class="btn btn-primary">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <script>
+// ── Modale expiration ────────────────────────────────────────
+function openExpiry(uid, current) {
+    document.getElementById('expiry-uid').value  = uid;
+    document.getElementById('expiry-name').textContent = uid;
+    document.getElementById('expiry-date').value  = current || '';
+    document.getElementById('expiry-modal').classList.add('open');
+}
+function closeExpiry() {
+    document.getElementById('expiry-modal').classList.remove('open');
+}
+document.getElementById('expiry-modal')?.addEventListener('click', e => {
+    if (e.target.id === 'expiry-modal') closeExpiry();
+});
+
 // ── Formulaire toggle ────────────────────────────────────────
 function toggleForm() {
     const body  = document.getElementById('form-body');

@@ -63,7 +63,8 @@ class SynologyDsmApi
         string $password,
         string $fullName   = '',
         string $email      = '',
-        string $description= ''
+        string $description= '',
+        string $expire     = 'never'   // 'never' ou date YYYY-MM-DD
     ): void {
         $r = $this->call('entry.cgi', [
             'api'              => 'SYNO.Core.User',
@@ -73,7 +74,7 @@ class SynologyDsmApi
             'password'         => $password,
             'email'            => $email,
             'description'      => $description ?: $fullName,
-            'expire'           => 'never',
+            'expire'           => $expire,
             'cannot_chg_passwd'=> 'false',
             'pwdchange_forced' => 'false',
             'notify_by_email'  => 'false',
@@ -107,6 +108,27 @@ class SynologyDsmApi
                 default      => "Modification échouée (code DSM $code)",
             });
         }
+    }
+
+    /** Active un compte (aucune expiration) */
+    public function enableUser(string $name): void
+    {
+        $this->modifyUser($name, ['expire' => 'normal']);
+    }
+
+    /** Désactive immédiatement un compte (sans le supprimer) */
+    public function disableUser(string $name): void
+    {
+        $this->modifyUser($name, ['expire' => 'now']);
+    }
+
+    /**
+     * Définit une date d'expiration automatique (format YYYY-MM-DD).
+     * Le compte sera désactivé tout seul à cette date par DSM.
+     */
+    public function setUserExpiry(string $name, string $date): void
+    {
+        $this->modifyUser($name, ['expire' => $date]);
     }
 
     public function deleteUser(string $name): void
