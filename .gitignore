@@ -11,3 +11,4 @@ data/links.json
 *.local.json
 Archive.zip
 data/login_log.json
+data/deposits/

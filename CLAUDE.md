@@ -37,6 +37,9 @@ authentification SSO via Synology OIDC.
 | `profile/index.php` | Profil self-service : voir infos + changer mot de passe + éditer nom |
 | `scans/index.php` | Visionneuse de scans — public OU confidentiel via `?type=` |
 | `scans/download.php` | Téléchargement sécurisé (anti-traversée de chemin) |
+| `deposits/index.php` | Dépôt sécurisé : déposer un fichier pour une personne + email |
+| `deposits/download.php` | Téléchargement réservé au destinataire/déposant |
+| `deposits/mailer.php` | Mailer SMTP (none/SSL/STARTTLS + AUTH LOGIN) |
 | `notifications/` | **DÉSACTIVÉ** — système mail retiré du portail (lien supprimé) |
 
 ## Concepts clés
@@ -71,6 +74,13 @@ authentification SSO via Synology OIDC.
   = `/volume1/homes/{username}/SCAN`. Chemin verrouillé sur la session SSO → chacun ne voit QUE son dossier.
 - Tri récent→ancien, groupé par jour, limite 10/25/50/100/tous (avertissement si "tous").
 - ⚠️ Le process web `http` doit avoir accès en lecture aux dossiers (permissions DSM).
+
+### Dépôt sécurisé (deposits/)
+- Tout membre connecté peut déposer un fichier (max `DEPOSIT_MAX_MB`) pour un autre membre (destinataire choisi dans l'annuaire LDAP).
+- Stockage : `DEPOSIT_DIR` = `data/deposits/{recipient}/{id}.bin` + `{id}.meta.json` (sous `data/` protégé par `.htaccess`).
+- Téléchargement via `download.php` (PHP) : autorisé uniquement au destinataire OU au déposant ; marque `downloaded` au passage.
+- Notification email au destinataire via `DEPOSIT_SMTP_*` (compte `contact@wipseeconnect.eu`, STARTTLS 587). Non bloquant : si l'email échoue, le dépôt réussit quand même (flash `warning`).
+- ⚠️ Si SMTP injoignable (même souci réseau que DSM sur le NAS), ajuster `DEPOSIT_SMTP_HOST`/`PORT`/`SECURE`.
 
 ### Profil (profile/index.php)
 - Accessible à tous les connectés (clic sur le user-chip en haut).
