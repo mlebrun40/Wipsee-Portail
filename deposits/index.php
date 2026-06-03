@@ -7,6 +7,7 @@
 session_start();
 require_once dirname(__DIR__) . '/config.php';
 require_once __DIR__ . '/mailer.php';
+require_once dirname(__DIR__) . '/admin/dsm_api.php';
 
 // ── Auth SSO ──────────────────────────────────────────────────
 if (!isset($_SESSION['user'])) {
@@ -42,28 +43,84 @@ function fmt_size($b): string {
     return round($b / 1048576, 1) . ' Mo';
 }
 
-// Annuaire LDAP (destinataires possibles)
+// Annuaire des destinataires possibles.
+// Sources combinées (dédupliquées par identifiant) :
+//   1) API DSM  → tous les comptes (source principale, comme la gestion des users)
+//   2) LDAP     → complément (souvent uniquement admin)
+//   3) Journal des connexions → toute personne déjà venue sur le portail
+//      (filet de sécurité si l'API DSM est momentanément injoignable)
 function get_directory(string $domain): array {
-    if (!defined('LDAP_BIND_PW') || LDAP_BIND_PW === '') return [];
-    $c = @ldap_connect(LDAP_HOST, LDAP_PORT);
-    if (!$c) return [];
-    ldap_set_option($c, LDAP_OPT_PROTOCOL_VERSION, 3);
-    ldap_set_option($c, LDAP_OPT_REFERRALS, 0);
-    if (!@ldap_bind($c, LDAP_BIND_DN, LDAP_BIND_PW)) { ldap_close($c); return []; }
-    $res = @ldap_search($c, LDAP_USERS_DN, '(uid=*)', ['uid','givenname','sn','displayname'], 0, 300);
-    if (!$res) { ldap_close($c); return []; }
-    $e = ldap_get_entries($c, $res); ldap_close($c);
+    static $cache = null;
+    if ($cache !== null) return $cache;
     $out = [];
-    for ($i = 0; $i < ($e['count'] ?? 0); $i++) {
-        $uid = $e[$i]['uid'][0] ?? '';
-        if (!$uid || $uid === 'root') continue;
-        $fn = ucfirst(mb_strtolower($e[$i]['givenname'][0] ?? ''));
-        $ln = mb_strtoupper($e[$i]['sn'][0] ?? '');
-        $name = trim($e[$i]['displayname'][0] ?? '') ?: trim("$fn $ln") ?: $uid;
-        $out[$uid] = ['uid' => $uid, 'name' => $name, 'email' => $uid . '@' . $domain];
+
+    // 1) API DSM
+    if (defined('DSM_PASS') && DSM_PASS !== '') {
+        try {
+            $dsm = new SynologyDsmApi(DSM_URL);
+            $dsm->login(DSM_USER, DSM_PASS);
+            $list = $dsm->listUsers();
+            $dsm->logout();
+            foreach ($list as $u) {
+                $uid = $u['name'] ?? '';
+                if (!$uid || $uid === 'root') continue;
+                $desc  = trim($u['description'] ?? '');
+                $parts = $desc ? explode(' ', $desc, 2) : [];
+                $fn    = ucfirst(mb_strtolower($parts[0] ?? ''));
+                $ln    = mb_strtoupper($parts[1] ?? '');
+                $out[$uid] = [
+                    'uid'   => $uid,
+                    'name'  => trim("$fn $ln") ?: $uid,
+                    'email' => ($u['email'] ?? '') ?: $uid . '@' . $domain,
+                ];
+            }
+        } catch (Exception $e) {
+            error_log('[Deposit] annuaire DSM indisponible : ' . $e->getMessage());
+        }
     }
+
+    // 2) LDAP (complément)
+    if (defined('LDAP_BIND_PW') && LDAP_BIND_PW !== '') {
+        $c = @ldap_connect(LDAP_HOST, LDAP_PORT);
+        if ($c) {
+            ldap_set_option($c, LDAP_OPT_PROTOCOL_VERSION, 3);
+            ldap_set_option($c, LDAP_OPT_REFERRALS, 0);
+            if (@ldap_bind($c, LDAP_BIND_DN, LDAP_BIND_PW)) {
+                $res = @ldap_search($c, LDAP_USERS_DN, '(uid=*)', ['uid','givenname','sn','displayname'], 0, 300);
+                if ($res) {
+                    $e = ldap_get_entries($c, $res);
+                    for ($i = 0; $i < ($e['count'] ?? 0); $i++) {
+                        $uid = $e[$i]['uid'][0] ?? '';
+                        if (!$uid || $uid === 'root' || isset($out[$uid])) continue;
+                        $fn = ucfirst(mb_strtolower($e[$i]['givenname'][0] ?? ''));
+                        $ln = mb_strtoupper($e[$i]['sn'][0] ?? '');
+                        $name = trim($e[$i]['displayname'][0] ?? '') ?: trim("$fn $ln") ?: $uid;
+                        $out[$uid] = ['uid' => $uid, 'name' => $name, 'email' => $uid . '@' . $domain];
+                    }
+                }
+            }
+            ldap_close($c);
+        }
+    }
+
+    // 3) Journal des connexions au portail
+    $logFile = dirname(__DIR__) . '/data/login_log.json';
+    if (is_file($logFile)) {
+        $logData = json_decode(file_get_contents($logFile), true) ?: [];
+        foreach ($logData as $entry) {
+            $uid = $entry['user'] ?? '';
+            if (!$uid || $uid === 'root' || isset($out[$uid])) continue;
+            $out[$uid] = [
+                'uid'   => $uid,
+                'name'  => trim($entry['name'] ?? '') ?: $uid,
+                'email' => $uid . '@' . $domain,
+            ];
+        }
+    }
+
     usort($out, fn($a, $b) => strcmp($a['name'], $b['name']));
-    return array_values($out);
+    $cache = array_values($out);
+    return $cache;
 }
 
 // Liste des dépôts reçus par un utilisateur
