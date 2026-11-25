@@ -51,13 +51,16 @@ function portal_is_admin(?array $user): bool
     if (!$user) {
         return false;
     }
+    if (!empty($user['google_is_admin'])) {
+        return true;
+    }
     $adminEmails = defined('ADMIN_EMAILS') ? array_map('mb_strtolower', ADMIN_EMAILS) : [];
     $email = mb_strtolower((string) ($user['email'] ?? ''));
     if ($email !== '' && in_array($email, $adminEmails, true)) {
         return true;
     }
 
-    $adminRoles = defined('ADMIN_ROLES') ? ADMIN_ROLES : ['admin', 'portail-admin'];
+    $adminRoles = defined('ADMIN_ROLES') ? ADMIN_ROLES : ['admin', 'google-admin', 'portail-admin'];
     $userRoles  = array_merge($user['roles'] ?? [], $user['groups'] ?? []);
     foreach ($adminRoles as $r) {
         if (in_array($r, $userRoles, true)) {
@@ -65,6 +68,109 @@ function portal_is_admin(?array $user): bool
         }
     }
     return false;
+}
+
+// ── Préférences utilisateur (IA préférée par défaut : Gemini) ──
+
+function portal_ai_providers(): array
+{
+    return [
+        'gemini' => [
+            'id'         => 'gemini',
+            'name'       => 'Gemini',
+            'desc'       => 'L’assistant IA de Google Workspace (par défaut)',
+            'url'        => 'https://gemini.google.com/app',
+            'search_url' => 'https://gemini.google.com/app',
+            'supports_q' => false,
+            'color'      => 'bleu',
+        ],
+        'claude' => [
+            'id'         => 'claude',
+            'name'       => 'Claude',
+            'desc'       => 'L’assistant IA d’Anthropic (rédaction, analyse, code)',
+            'url'        => 'https://claude.ai/new',
+            'search_url' => 'https://claude.ai/new?q=',
+            'supports_q' => true,
+            'color'      => 'jaune',
+        ],
+        'wipsia' => [
+            'id'         => 'wipsia',
+            'name'       => "Wips'IA",
+            'desc'       => 'L’assistant IA interne hébergé pour Wipsee',
+            'url'        => 'https://ia.maison-europe-wipsee.fr/',
+            'search_url' => 'https://ia.maison-europe-wipsee.fr/?q=',
+            'supports_q' => true,
+            'color'      => 'rose',
+        ],
+        'chatgpt' => [
+            'id'         => 'chatgpt',
+            'name'       => 'ChatGPT',
+            'desc'       => 'L’assistant IA d’OpenAI',
+            'url'        => 'https://chatgpt.com/',
+            'search_url' => 'https://chatgpt.com/?q=',
+            'supports_q' => true,
+            'color'      => 'vert',
+        ],
+    ];
+}
+
+function portal_prefs_file(): string
+{
+    return dirname(__DIR__) . '/data/user_prefs.json';
+}
+
+function portal_get_user_prefs(string $email): array
+{
+    $defaults = ['preferred_ai' => 'gemini'];
+    $key = mb_strtolower(trim($email));
+    if ($key === '') {
+        return $defaults;
+    }
+    $file = portal_prefs_file();
+    if (!is_file($file)) {
+        return $defaults;
+    }
+    $all = json_decode((string) file_get_contents($file), true);
+    if (!is_array($all) || empty($all[$key]) || !is_array($all[$key])) {
+        return $defaults;
+    }
+    $prefs = array_merge($defaults, $all[$key]);
+    if (!isset(portal_ai_providers()[$prefs['preferred_ai']])) {
+        $prefs['preferred_ai'] = 'gemini';
+    }
+    return $prefs;
+}
+
+function portal_save_user_prefs(string $email, array $prefs): bool
+{
+    $key = mb_strtolower(trim($email));
+    if ($key === '') {
+        return false;
+    }
+    $file = portal_prefs_file();
+    $dir  = dirname($file);
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0750, true);
+    }
+    $all = is_file($file) ? (json_decode((string) file_get_contents($file), true) ?: []) : [];
+    $providers = portal_ai_providers();
+    $ai = (string) ($prefs['preferred_ai'] ?? 'gemini');
+    if (!isset($providers[$ai])) {
+        $ai = 'gemini';
+    }
+    $all[$key] = ['preferred_ai' => $ai, 'updated_at' => time()];
+    return file_put_contents(
+        $file,
+        json_encode($all, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+        LOCK_EX
+    ) !== false;
+}
+
+function portal_user_ai(array $user): array
+{
+    $providers = portal_ai_providers();
+    $prefs     = portal_get_user_prefs((string) ($user['email'] ?? $user['username'] ?? ''));
+    return $providers[$prefs['preferred_ai']] ?? $providers['gemini'];
 }
 
 function portal_require_admin(string $redirect = '/admin/links.php'): array
@@ -228,6 +334,8 @@ function portal_icon(string $name, int $size = 20): string
         'pen'      => '<path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/>',
         'key'      => '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14.5 8.5l2 2"/>',
         'sparkles' => '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M5 19l.7 1.8L7.5 21.5l-1.8.7L5 24l-.7-1.8-1.8-.7 1.8-.7L5 19z"/>',
+        'star'     => '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+        'search'   => '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
         'workflow' => '<rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="15" y="3" width="6" height="6" rx="1.5"/><rect x="9" y="15" width="6" height="6" rx="1.5"/><path d="M6 9v3a2 2 0 002 2h8a2 2 0 002-2V9M12 14v1"/>',
         'shield'   => '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
         'globe'    => '<circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/>',
@@ -265,6 +373,7 @@ HTML;
 function portal_render_header(array $user, string $active = 'home'): void
 {
     $isAdmin  = portal_is_admin($user);
+    $ai       = portal_user_ai($user);
     $logo     = htmlspecialchars(APP_LOGO_HORIZONTAL);
     $appName  = htmlspecialchars(APP_NAME);
     $fullName = htmlspecialchars(trim(($user['firstname'] ?? '') . ' ' . ($user['lastname'] ?? '')) ?: ($user['email'] ?? 'Membre'));
@@ -293,7 +402,10 @@ function portal_render_header(array $user, string $active = 'home'): void
     echo '    </nav>';
 
     echo '    <div class="wip-header__actions">';
-    echo '      <a href="/profile/" class="wp-user-chip' . $profCls . '" title="Voir mon profil">';
+    echo '      <a href="' . htmlspecialchars($ai['url']) . '" target="_blank" rel="noopener noreferrer" class="wp-ai-star-btn" title="Ouvrir mon IA préférée : ' . htmlspecialchars($ai['name']) . '">';
+    echo '        ' . portal_icon('star', 16) . '<span>' . htmlspecialchars($ai['name']) . '</span>';
+    echo '      </a>';
+    echo '      <a href="/profile/" class="wp-user-chip' . $profCls . '" title="Voir mon profil et mes préférences">';
     echo '        <span class="wp-user-chip__avatar">' . $inits . '</span>';
     echo '        <span class="wp-user-chip__name">' . $fullName . '</span>';
     echo '      </a>';

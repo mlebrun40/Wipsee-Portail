@@ -7,7 +7,7 @@
 // ── Identité & Design System Wipsee ──────────────────────────
 define('APP_NAME',    "Maison de l'Europe des Landes — Wipsee");
 define('APP_SHORT',   'Portail Wipsee');
-define('APP_VERSION', '2.0.0');
+define('APP_VERSION', '2.1.0');
 define('APP_URL',     'https://portail.maison-europe-wipsee.fr');
 define('MAIL_DOMAIN', 'maison-europe-wipsee.fr');
 
@@ -42,7 +42,7 @@ define('SSO_LOGIN_URL',      '/sso/login.php');
 define('SESSION_TTL', 28800);
 
 // ── Droits administrateurs du portail (gérer la grille d'applications & le journal) ──
-define('ADMIN_ROLES',  ['admin', 'portail-admin']);
+define('ADMIN_ROLES',  ['admin', 'google-admin', 'portail-admin']);
 define('ADMIN_EMAILS', [
     'maxence.lebrun@maison-europe-wipsee.fr',
 ]);

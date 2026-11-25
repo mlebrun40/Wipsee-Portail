@@ -88,23 +88,27 @@ if ($first === '' && $email !== '') {
     $last  = $parts[1] ?? '';
 }
 
-$roles  = oidc_extract_roles($accessClaims, $idClaims);
-$groups = $profile['groups'] ?? [];
+$roles    = oidc_extract_roles($accessClaims, $idClaims);
+$groups   = $profile['groups'] ?? ($accessClaims['groups'] ?? []);
 if (!is_array($groups)) {
     $groups = [];
 }
+$orgUnit  = (string) ($profile['google_org_unit'] ?? ($accessClaims['google_org_unit'] ?? ''));
+$isGAdmin = (bool) ($profile['google_is_admin'] ?? ($accessClaims['google_is_admin'] ?? false));
 
 session_regenerate_id(true);
 $_SESSION['user'] = [
-    'sub'       => (string) ($profile['sub'] ?? ''),
-    'username'  => $username,
-    'firstname' => $first !== '' ? mb_convert_case($first, MB_CASE_TITLE, 'UTF-8') : $username,
-    'lastname'  => $last !== '' ? mb_strtoupper($last, 'UTF-8') : '',
-    'email'     => $email,
-    'roles'     => $roles,
-    'groups'    => array_values(array_map('strval', $groups)),
-    'id_token'  => $tokens['id_token'],
-    'logged_at' => time(),
+    'sub'             => (string) ($profile['sub'] ?? ''),
+    'username'        => $username,
+    'firstname'       => $first !== '' ? mb_convert_case($first, MB_CASE_TITLE, 'UTF-8') : $username,
+    'lastname'        => $last !== '' ? mb_strtoupper($last, 'UTF-8') : '',
+    'email'           => $email,
+    'roles'           => $roles,
+    'groups'          => array_values(array_map('strval', $groups)),
+    'google_org_unit' => $orgUnit,
+    'google_is_admin' => $isGAdmin,
+    'id_token'        => $tokens['id_token'],
+    'logged_at'       => time(),
 ];
 
 // Journalisation des connexions (1000 dernières)

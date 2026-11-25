@@ -1,7 +1,7 @@
 <?php
 // ============================================================
-//  Portail interne — Maison de l'Europe des Landes Wipsee (v2.0.0)
-//  Authentification SSO Keycloak (wipsee-interne) + Google Workspace
+//  Portail interne — Maison de l'Europe des Landes Wipsee (v2.1.0)
+//  SSO Keycloak (wipsee-interne) + Google Workspace + Recherche centrale & IA
 // ============================================================
 
 require_once __DIR__ . '/lib/portal.php';
@@ -34,6 +34,22 @@ if ($isLoggedIn) {
     }
     $categories = array_keys($linksByCategory);
     $isAdmin    = portal_is_admin($user);
+    $userAi     = portal_user_ai($user);
+
+    // Payload léger pour l'auto-suggestion JS
+    $suggestData = array_map(function ($l) {
+        return [
+            'label'       => $l['label'],
+            'url'         => $l['url'],
+            'categorie'   => $l['categorie'],
+            'description' => $l['description'] ?? '',
+            'badge'       => $l['badge'] ?? '',
+            'color'       => portal_color_var($l['color'] ?? 'bleu'),
+            'icon'        => portal_icon($l['icon'] ?? 'globe', 18),
+            'new_tab'     => !isset($l['new_tab']) || (bool) $l['new_tab'],
+            'host'        => parse_url($l['url'], PHP_URL_HOST) ?: '',
+        ];
+    }, $links);
 }
 
 portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
@@ -50,7 +66,7 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
     <div class="wip-hero__blob" style="background:var(--jaune-ocre);width:170px;height:170px;bottom:-60px;right:140px;opacity:.32;"></div>
 
     <div class="wp-hero__row">
-      <div class="wip-hero__content" style="max-width:660px;">
+      <div class="wip-hero__content" style="max-width:650px;">
         <p class="wip-hero__eyebrow">Portail interne · Maison de l’Europe des Landes</p>
         <h1 class="wip-hero__title"><?= htmlspecialchars(portal_greeting()) ?>, <?= htmlspecialchars($user['firstname']) ?> !</h1>
         <p class="wip-hero__subtitle" style="margin-bottom:0;">
@@ -78,29 +94,78 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
 
         <div class="wp-hero__meta">
           <span class="wip-badge wip-badge--succes"><span class="wip-badge__dot"></span><?= htmlspecialchars($user['email']) ?></span>
-          <span class="wip-badge wip-badge--info"><span class="wip-badge__dot"></span>SSO wipsee-interne</span>
+          <?php if (!empty($user['google_org_unit']) && $user['google_org_unit'] !== '/'): ?>
+          <span class="wip-badge wip-badge--info"><span class="wip-badge__dot"></span><?= htmlspecialchars(ltrim($user['google_org_unit'], '/')) ?></span>
+          <?php endif; ?>
           <span class="wip-badge wip-badge--neutre"><span class="wip-badge__dot"></span><?= htmlspecialchars(portal_date_fr()) ?></span>
         </div>
       </div>
 
-      <?php if ($isAdmin): ?>
-      <div>
-        <a href="/admin/links.php#ajouter" class="wip-btn wip-btn--primary">+ Ajouter une application</a>
+      <!-- Actions rapides à droite : Étoile IA préférée + Admin -->
+      <div style="display:flex;flex-direction:column;gap:10px;align-items:flex-end;">
+        <a href="<?= htmlspecialchars($userAi['url']) ?>" target="_blank" rel="noopener noreferrer" class="wp-ai-hero-fab" title="Lancer votre IA préférée : <?= htmlspecialchars($userAi['name']) ?>">
+          <span class="wp-ai-hero-fab__star"><?= portal_icon('star', 18) ?></span>
+          <span>
+            <span style="display:block;font-size:11px;font-weight:600;color:var(--ink-muted);line-height:1.1;">Mon IA préférée</span>
+            <span>Lancer <?= htmlspecialchars($userAi['name']) ?></span>
+          </span>
+        </a>
+        <?php if ($isAdmin): ?>
+        <a href="/admin/links.php#ajouter" class="wip-btn wip-btn--primary wip-btn--sm">+ Ajouter une application</a>
+        <?php endif; ?>
       </div>
-      <?php endif; ?>
     </div>
   </section>
 
-  <!-- Recherche instantanée + filtres par catégorie -->
-  <div class="wp-toolbar">
-    <div class="wp-search">
-      <svg class="wp-search__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-      </svg>
-      <label class="wip-sr-only" for="app-search">Rechercher une application</label>
-      <input id="app-search" type="search" class="wip-input" placeholder="Rechercher une application (Drive, signature, coffre…)" autocomplete="off">
+  <!-- Barre de recherche centrale avec auto-suggestion + boutons Google / IA préférée -->
+  <section class="wp-search-center" aria-label="Recherche centrale">
+    <div class="wp-search-bar">
+      <span class="wp-search-bar__icon"><?= portal_icon('search', 19) ?></span>
+      <label class="wip-sr-only" for="app-search">Rechercher une application, sur Google ou avec votre IA préférée</label>
+      <input
+        id="app-search"
+        type="search"
+        class="wp-search-bar__input"
+        placeholder="Rechercher une application, poser une question à <?= htmlspecialchars($userAi['name']) ?> ou chercher sur Google…"
+        autocomplete="off"
+        role="combobox"
+        aria-expanded="false"
+        aria-controls="suggest-box"
+        aria-autocomplete="list"
+      >
+      <button type="button" id="search-clear" class="wp-search-bar__clear" aria-label="Effacer la recherche" hidden>✕</button>
+
+      <!-- Auto-suggestions déroulantes -->
+      <div id="suggest-box" class="wp-suggest-box" hidden>
+        <ul id="suggest-list" class="wp-suggest-list" role="listbox"></ul>
+        <div id="suggest-empty" class="wp-suggest-empty" hidden>
+          Aucune application interne ne correspond — lancez votre recherche sur le web ou avec <?= htmlspecialchars($userAi['name']) ?> :
+        </div>
+        <div class="wp-suggest-foot">
+          <button type="button" class="wip-btn wip-btn--secondary wip-btn--sm" data-ext-search="google">
+            <?= portal_icon('search', 14) ?> Rechercher avec Google
+          </button>
+          <button type="button" class="wip-btn wip-btn--primary wip-btn--sm" data-ext-search="ai">
+            <?= portal_icon('star', 14) ?> Rechercher avec <?= htmlspecialchars($userAi['name']) ?>
+          </button>
+        </div>
+      </div>
     </div>
 
+    <!-- Deux boutons directs sous la barre quand rien n'est encore tapé (ou en accès permanent) -->
+    <div class="wp-search-actions" id="search-default-actions">
+      <button type="button" class="wip-btn wip-btn--secondary" data-ext-search="google">
+        <?= portal_icon('search', 15) ?> Rechercher avec Google
+      </button>
+      <button type="button" class="wip-btn wip-btn--primary" data-ext-search="ai">
+        <?= portal_icon('star', 15) ?> Rechercher avec <?= htmlspecialchars($userAi['name']) ?>
+      </button>
+      <a href="/profile/#ia-preferee" class="wp-search-actions__change">Changer d’IA préférée</a>
+    </div>
+  </section>
+
+  <!-- Filtres par catégorie -->
+  <div class="wp-toolbar" style="justify-content:center;margin-top:0;">
     <div class="wp-filters" role="group" aria-label="Filtrer par catégorie">
       <button type="button" class="wp-filter-btn is-active" data-filter="all">Toutes (<?= count($links) ?>)</button>
       <?php foreach ($categories as $cat): ?>
@@ -126,10 +191,10 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
 
     <div class="wp-apps-grid">
       <?php foreach ($catLinks as $link):
-          $poleVar = portal_color_var($link['color'] ?? 'bleu');
-          $badge   = trim((string) ($link['badge'] ?? ''));
-          $newTab  = !isset($link['new_tab']) || (bool) $link['new_tab'];
-          $host    = parse_url($link['url'], PHP_URL_HOST) ?: '';
+          $poleVar    = portal_color_var($link['color'] ?? 'bleu');
+          $badge      = trim((string) ($link['badge'] ?? ''));
+          $newTab     = !isset($link['new_tab']) || (bool) $link['new_tab'];
+          $host       = parse_url($link['url'], PHP_URL_HOST) ?: '';
           $searchText = mb_strtolower($link['label'] . ' ' . $link['description'] . ' ' . $category . ' ' . $badge . ' ' . $host);
       ?>
       <a href="<?= htmlspecialchars($link['url']) ?>"
@@ -158,24 +223,132 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
   <?php endforeach; ?>
 
   <div id="empty-search" class="wp-empty-search" hidden>
-    Aucune application ne correspond à votre recherche.
+    <p style="margin:0 0 12px;">Aucune application interne ne correspond à votre recherche.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;">
+      <button type="button" class="wip-btn wip-btn--secondary" data-ext-search="google">Rechercher avec Google</button>
+      <button type="button" class="wip-btn wip-btn--primary" data-ext-search="ai">Rechercher avec <?= htmlspecialchars($userAi['name']) ?></button>
+    </div>
   </div>
 </main>
+
+<div id="wp-toast" class="wp-toast" role="status" hidden></div>
 
 <?php portal_render_footer(); ?>
 
 <script>
 (function () {
+  var APPS = <?= json_encode($suggestData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
+  var USER_AI = <?= json_encode($userAi, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
+
   var input = document.getElementById('app-search');
+  var clearBtn = document.getElementById('search-clear');
+  var suggestBox = document.getElementById('suggest-box');
+  var suggestList = document.getElementById('suggest-list');
+  var suggestEmpty = document.getElementById('suggest-empty');
   var filterBtns = Array.prototype.slice.call(document.querySelectorAll('.wp-filter-btn'));
   var sections = Array.prototype.slice.call(document.querySelectorAll('.wp-cat-section'));
   var emptyBox = document.getElementById('empty-search');
+  var toastEl = document.getElementById('wp-toast');
+
   var activeCat = 'all';
+  var selectedIdx = -1;
+  var currentMatches = [];
+
+  function showToast(msg) {
+    if (!toastEl) return;
+    toastEl.textContent = msg;
+    toastEl.hidden = false;
+    clearTimeout(toastEl._t);
+    toastEl._t = setTimeout(function () { toastEl.hidden = true; }, 3500);
+  }
+
+  function launchExternal(mode) {
+    var q = (input ? input.value : '').trim();
+    if (mode === 'google') {
+      var gUrl = q ? ('https://www.google.com/search?q=' + encodeURIComponent(q)) : 'https://www.google.com/';
+      window.open(gUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    if (mode === 'ai') {
+      if (!q) {
+        window.open(USER_AI.url, '_blank', 'noopener,noreferrer');
+        return;
+      }
+      if (USER_AI.supports_q) {
+        window.open(USER_AI.search_url + encodeURIComponent(q), '_blank', 'noopener,noreferrer');
+      } else {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(q).catch(function () {});
+          showToast('Requête copiée — collez-la dans ' + USER_AI.name + ' (Ctrl+V)');
+        }
+        window.open(USER_AI.url, '_blank', 'noopener,noreferrer');
+      }
+    }
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function renderSuggestions(q) {
+    if (!suggestBox || !suggestList) return;
+    if (!q) {
+      suggestBox.hidden = true;
+      input.setAttribute('aria-expanded', 'false');
+      selectedIdx = -1;
+      currentMatches = [];
+      return;
+    }
+
+    currentMatches = APPS.filter(function (a) {
+      var hay = (a.label + ' ' + a.description + ' ' + a.categorie + ' ' + a.badge + ' ' + a.host).toLowerCase();
+      return hay.indexOf(q) !== -1;
+    }).slice(0, 6);
+
+    suggestList.innerHTML = '';
+    selectedIdx = -1;
+
+    if (currentMatches.length === 0) {
+      suggestEmpty.hidden = false;
+    } else {
+      suggestEmpty.hidden = true;
+      currentMatches.forEach(function (app, idx) {
+        var li = document.createElement('li');
+        li.className = 'wp-suggest-item';
+        li.setAttribute('role', 'option');
+        li.setAttribute('data-idx', String(idx));
+        var targetAttr = app.new_tab ? ' target="_blank" rel="noopener noreferrer"' : '';
+        li.innerHTML =
+          '<a href="' + escapeHtml(app.url) + '"' + targetAttr + '>' +
+            '<span class="wp-suggest-item__icon" style="color:' + escapeHtml(app.color) + ';">' + app.icon + '</span>' +
+            '<span class="wp-suggest-item__text">' +
+              '<span class="wp-suggest-item__label">' + escapeHtml(app.label) +
+                ' <span style="font-size:11px;font-weight:600;color:var(--ink-subtle);">· ' + escapeHtml(app.categorie) + '</span>' +
+              '</span>' +
+              '<span class="wp-suggest-item__desc">' + escapeHtml(app.description || app.host) + '</span>' +
+            '</span>' +
+          '</a>';
+        suggestList.appendChild(li);
+      });
+    }
+
+    suggestBox.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+  }
+
+  function updateSelection() {
+    var items = suggestList.querySelectorAll('.wp-suggest-item');
+    items.forEach(function (el, i) {
+      el.classList.toggle('is-selected', i === selectedIdx);
+    });
+  }
 
   function applyFilters() {
     var q = (input.value || '').trim().toLowerCase();
-    var visibleTotal = 0;
+    if (clearBtn) clearBtn.hidden = (q === '');
+    renderSuggestions(q);
 
+    var visibleTotal = 0;
     sections.forEach(function (sec) {
       var cat = sec.getAttribute('data-cat-section');
       var catMatch = (activeCat === 'all' || activeCat === cat);
@@ -198,13 +371,68 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
 
   if (input) {
     input.addEventListener('input', applyFilters);
+    input.addEventListener('focus', function () {
+      if ((input.value || '').trim() !== '') renderSuggestions(input.value.trim().toLowerCase());
+    });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        suggestBox.hidden = true;
+        input.setAttribute('aria-expanded', 'false');
+        return;
+      }
+      if (e.key === 'ArrowDown' && currentMatches.length > 0) {
+        e.preventDefault();
+        selectedIdx = (selectedIdx + 1) % currentMatches.length;
+        updateSelection();
+        return;
+      }
+      if (e.key === 'ArrowUp' && currentMatches.length > 0) {
+        e.preventDefault();
+        selectedIdx = (selectedIdx - 1 + currentMatches.length) % currentMatches.length;
+        updateSelection();
+        return;
+      }
+      if (e.key === 'Enter') {
+        if (selectedIdx >= 0 && currentMatches[selectedIdx]) {
+          e.preventDefault();
+          var app = currentMatches[selectedIdx];
+          if (app.new_tab) window.open(app.url, '_blank', 'noopener,noreferrer');
+          else window.location.href = app.url;
+        } else if ((input.value || '').trim() !== '' && currentMatches.length === 0) {
+          e.preventDefault();
+          launchExternal('google');
+        }
+      }
+    });
+
     document.addEventListener('keydown', function (e) {
       if ((e.key === '/' || (e.key === 'k' && (e.ctrlKey || e.metaKey))) && document.activeElement !== input) {
         e.preventDefault();
         input.focus();
       }
     });
+
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest('.wp-search-center')) {
+        suggestBox.hidden = true;
+        input.setAttribute('aria-expanded', 'false');
+      }
+    });
   }
+
+  if (clearBtn) {
+    clearBtn.addEventListener('click', function () {
+      input.value = '';
+      applyFilters();
+      input.focus();
+    });
+  }
+
+  document.querySelectorAll('[data-ext-search]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      launchExternal(btn.getAttribute('data-ext-search'));
+    });
+  });
 
   filterBtns.forEach(function (btn) {
     btn.addEventListener('click', function () {
