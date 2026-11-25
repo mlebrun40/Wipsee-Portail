@@ -277,6 +277,12 @@ body {
   box-shadow: 0 0 0 4px rgba(79, 126, 125, 0.14);
 }
 
+.wp-search-bar__input::-webkit-search-cancel-button,
+.wp-search-bar__input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 .wp-search-bar__clear {
   position: absolute;
   right: 14px;
