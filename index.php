@@ -275,6 +275,9 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
         return;
       }
       if (USER_AI.supports_q) {
+        if (USER_AI.id === 'claude' && navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(q).catch(function () {});
+        }
         window.open(USER_AI.search_url + encodeURIComponent(q), '_blank', 'noopener,noreferrer');
       } else {
         if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -431,6 +434,15 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
   document.querySelectorAll('[data-ext-search]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       launchExternal(btn.getAttribute('data-ext-search'));
+    });
+  });
+
+  document.querySelectorAll('.wp-ai-star-btn, .wp-ai-hero-fab').forEach(function (link) {
+    link.addEventListener('click', function (e) {
+      if (input && input.value.trim() !== '') {
+        e.preventDefault();
+        launchExternal('ai');
+      }
     });
   });
 

@@ -80,8 +80,8 @@ function portal_ai_providers(): array
             'name'       => 'Gemini',
             'desc'       => 'L’assistant IA de Google Workspace (par défaut)',
             'url'        => 'https://gemini.google.com/app',
-            'search_url' => 'https://gemini.google.com/app',
-            'supports_q' => false,
+            'search_url' => 'https://www.google.com/search?udm=50&q=',
+            'supports_q' => true,
             'color'      => 'bleu',
         ],
         'claude' => [
