@@ -91,9 +91,6 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
     </div>
   </section>
 
-  <!-- Frise graphique officielle Wipsee -->
-  <div class="wip-frise" style="background-image:url('<?= htmlspecialchars(APP_FRISE) ?>');margin-bottom:24px;" aria-hidden="true"></div>
-
   <!-- Recherche instantanée + filtres par catégorie -->
   <div class="wp-toolbar">
     <div class="wp-search">
@@ -236,7 +233,7 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
       <ul class="wp-login-features">
         <li>
           <span class="wp-login-features__dot" style="color:var(--bleu-petrole);"><?= portal_icon('shield', 15) ?></span>
-          Connexion unique sécurisée via <strong>auth.sourirenumerique.fr</strong>
+          Connexion unique sécurisée avec votre compte Wipsee
         </li>
         <li>
           <span class="wp-login-features__dot" style="color:var(--jaune-ocre);"><?= portal_icon('drive', 15) ?></span>
@@ -248,8 +245,6 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
         </li>
       </ul>
     </div>
-
-    <div class="wip-frise" style="background-image:url('<?= htmlspecialchars(APP_FRISE) ?>');margin-top:32px;position:relative;z-index:1;" aria-hidden="true"></div>
   </aside>
 
   <main class="wp-login-panel">
@@ -268,15 +263,6 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
         <?= portal_icon('shield', 18) ?>
         Se connecter avec Wipsee / Google
       </a>
-
-      <div class="wip-alert wip-alert--info" style="margin-top:24px;">
-        <div class="wip-alert__body">
-          <p class="wip-alert__title">Authentification unique (SSO)</p>
-          <p class="wip-alert__text">
-            La connexion passe par le royaume <strong>wipsee-interne</strong> sur <code>auth.sourirenumerique.fr</code> avec votre compte Google Workspace.
-          </p>
-        </div>
-      </div>
 
       <p class="legende" style="color:var(--ink-subtle);margin-top:28px;">
         © <?= date('Y') ?> <?= htmlspecialchars(APP_NAME) ?> · Portail v<?= htmlspecialchars(APP_VERSION) ?>
