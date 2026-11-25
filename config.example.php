@@ -1,66 +1,197 @@
 <?php
 // ============================================================
-//  Configuration du Portail — Maison de l'Europe Wipsee 40
-//  COPIEZ CE FICHIER en config.php et remplissez les valeurs
+//  Configuration du Portail interne — MDE40 Wipsee
+//  Copiez ce fichier en config.php et renseignez OIDC_CLIENT_SECRET.
 // ============================================================
 
-// ── OpenID Connect (Synology SSO Server) ────────────────────
-define('OIDC_ISSUER',        'https://sso.VOTRE_DOMAINE/webman/sso');
-define('OIDC_DISCOVERY_URL', 'https://sso.VOTRE_DOMAINE/webman/sso/.well-known/openid-configuration');
-define('OIDC_CLIENT_ID',     'VOTRE_CLIENT_ID');
-define('OIDC_CLIENT_SECRET', 'VOTRE_CLIENT_SECRET');
-define('OIDC_REDIRECT_URI',  'https://portail.VOTRE_DOMAINE/sso/callback.php');
-define('OIDC_SCOPES', 'openid email groups');
+// ── Identité & Design System Wipsee ──────────────────────────
+define('APP_NAME',    "Maison de l'Europe des Landes — Wipsee");
+define('APP_SHORT',   'Portail Wipsee');
+define('APP_VERSION', '2.0.0');
+define('APP_URL',     'https://portail.maison-europe-wipsee.fr');
+define('MAIL_DOMAIN', 'maison-europe-wipsee.fr');
 
-// ── LDAP ─────────────────────────────────────────────────────
-define('LDAP_HOST',     '192.168.1.X');
-define('LDAP_PORT',     389);
-define('LDAP_BASE_DN',  'dc=accounts,dc=VOTRE_DOMAINE,dc=eu');
-define('LDAP_USERS_DN', 'cn=users,dc=accounts,dc=VOTRE_DOMAINE,dc=eu');
-define('LDAP_GROUPS_DN','cn=groups,dc=accounts,dc=VOTRE_DOMAINE,dc=eu');
-define('LDAP_BIND_DN',  'uid=root,cn=users,dc=accounts,dc=VOTRE_DOMAINE,dc=eu');
-define('LDAP_BIND_PW',  '');  // ← remplir
+define('WIPSEE_DS_CDN',        'https://cdn.jsdelivr.net/gh/MDE40-Wipsee/Wipsee-Design-System@v1.0.0');
+define('APP_LOGO_HORIZONTAL',  WIPSEE_DS_CDN . '/assets/logos/wipsee-logo-horizontal.png');
+define('APP_LOGO_BLANC',       WIPSEE_DS_CDN . '/assets/logos/wipsee-logo-blanc.png');
+define('APP_LOGO_COULEUR',     WIPSEE_DS_CDN . '/assets/logos/wipsee-logo-couleur.png');
+define('APP_FRISE',            WIPSEE_DS_CDN . '/assets/graphismes/frise-couleur.png');
 
-// ── Application ──────────────────────────────────────────────
-define('APP_NAME',    "Maison de l'Europe Wipsee 40");
-define('APP_VERSION', '1.7.0');
-define('MAIL_DOMAIN', 'VOTRE_DOMAINE');
-define('APP_URL',     'https://portail.VOTRE_DOMAINE');
-define('APP_LOGO',    'URL_DU_LOGO');
-define('SSO_LOGIN_URL', '/sso/login.php');
-define('OIDC_JWKS_URI', 'https://sso.VOTRE_DOMAINE/webman/sso/openid-jwks.json');
+// ── OpenID Connect — Keycloak (auth.sourirenumerique.fr / wipsee-interne) ──
+define('OIDC_ISSUER',        'https://auth.sourirenumerique.fr/realms/wipsee-interne');
+define('OIDC_AUTH_URL',      OIDC_ISSUER . '/protocol/openid-connect/auth');
+define('OIDC_TOKEN_URL',     OIDC_ISSUER . '/protocol/openid-connect/token');
+define('OIDC_USERINFO_URL',  OIDC_ISSUER . '/protocol/openid-connect/userinfo');
+define('OIDC_JWKS_URI',      OIDC_ISSUER . '/protocol/openid-connect/certs');
+define('OIDC_LOGOUT_URL',    OIDC_ISSUER . '/protocol/openid-connect/logout');
+define('OIDC_ACCOUNT_URL',   OIDC_ISSUER . '/account');
 
-// ── Synology DSM API ─────────────────────────────────────────
-define('DSM_URL',  'http://192.168.1.X:5000');
-define('DSM_USER', 'admin');
-define('DSM_PASS', '');  // ← remplir
+// URL interne optionnelle pour les appels serveur->serveur (ex: http://host.docker.internal:8107/realms/wipsee-interne)
+// Laissez vide si auth.sourirenumerique.fr est directement joignable depuis le conteneur.
+define('OIDC_BACKCHANNEL_BASE', '');
 
-// ── SMTP ─────────────────────────────────────────────────────
-define('SMTP_HOST',      '192.168.1.X');
-define('SMTP_PORT',      25);
-define('SMTP_USER',      '');
-define('SMTP_PASS',      '');
-define('SMTP_FROM',      'portail@VOTRE_DOMAINE');
-define('SMTP_FROM_NAME', 'Portail Wipsee');
+define('OIDC_CLIENT_ID',     'portail-wipsee');
+define('OIDC_CLIENT_SECRET', 'REMPLACER_PAR_LE_SECRET_KEYCLOAK');
+define('OIDC_REDIRECT_URI',  APP_URL . '/sso/callback.php');
+define('OIDC_SCOPES',        'openid profile email');
+// Laisser 'google' pour rediriger directement vers Google Workspace, ou '' pour l'écran Keycloak
+define('OIDC_IDP_HINT',      '');
+define('SSO_LOGIN_URL',      '/sso/login.php');
 
-// ── IMAP ─────────────────────────────────────────────────────
-define('IMAP_HOST', '192.168.1.X');
-define('IMAP_PORT', 143);
-define('IMAP_USER', '');
-define('IMAP_PASS', '');
+// Durée de session locale (secondes) : 8 heures
+define('SESSION_TTL', 28800);
 
-// ── Scans ────────────────────────────────────────────────────
-// Public : dossier partagé visible par tous
-define('SCAN_PUBLIC_DIR', '/volume1/SCAN/SCAN');
-define('SCAN_DIR', SCAN_PUBLIC_DIR); // compat
-// Confidentiel : {SCAN_HOME_BASE}/{username}/{SCAN_HOME_SUBDIR}
-define('SCAN_HOME_BASE',   '/volume1/homes');
-define('SCAN_HOME_SUBDIR', 'SCAN');
+// ── Droits administrateurs du portail (gérer la grille d'applications & le journal) ──
+define('ADMIN_ROLES',  ['admin', 'portail-admin']);
+define('ADMIN_EMAILS', [
+    'maxence.lebrun@maison-europe-wipsee.fr',
+]);
 
-// ── Groupes administrateurs ──────────────────────────────────
-define('ADMIN_GROUPS', ['administrators', 'admin']);
-
-// ── Liens du portail ─────────────────────────────────────────
+// ── Grille d'applications par défaut (modifiable depuis /admin/links.php → data/links.json) ──
 define('PORTAL_LINKS', [
-    // Ajoutez vos liens ici ou utilisez l'interface admin /admin/links.php
+    // ── Google Workspace ─────────────────────────────────────
+    [
+        'categorie'   => 'Google Workspace',
+        'label'       => 'Google Drive',
+        'url'         => 'https://drive.google.com/drive/my-drive',
+        'icon'        => 'drive',
+        'color'       => 'bleu',
+        'badge'       => 'Google',
+        'description' => 'Vos documents personnels et fichiers synchronisés',
+        'new_tab'     => true,
+    ],
+    [
+        'categorie'   => 'Google Workspace',
+        'label'       => 'Drives partagés',
+        'url'         => 'https://drive.google.com/drive/shared-drives',
+        'icon'        => 'folder',
+        'color'       => 'bleu',
+        'badge'       => 'Google',
+        'description' => 'Dossiers communs des pôles et projets MDE40 Wipsee',
+        'new_tab'     => true,
+    ],
+    [
+        'categorie'   => 'Google Workspace',
+        'label'       => 'Gmail',
+        'url'         => 'https://mail.google.com/',
+        'icon'        => 'mail',
+        'color'       => 'bleu',
+        'badge'       => 'Google',
+        'description' => 'Messagerie professionnelle @maison-europe-wipsee.fr',
+        'new_tab'     => true,
+    ],
+    [
+        'categorie'   => 'Google Workspace',
+        'label'       => 'Google Agenda',
+        'url'         => 'https://calendar.google.com/',
+        'icon'        => 'calendar',
+        'color'       => 'bleu',
+        'badge'       => 'Google',
+        'description' => 'Plannings d’équipe, permanences et rendez-vous',
+        'new_tab'     => true,
+    ],
+    [
+        'categorie'   => 'Google Workspace',
+        'label'       => 'Google Meet',
+        'url'         => 'https://meet.google.com/',
+        'icon'        => 'video',
+        'color'       => 'bleu',
+        'badge'       => 'Google',
+        'description' => 'Visioconférences et réunions en ligne',
+        'new_tab'     => true,
+    ],
+    [
+        'categorie'   => 'Google Workspace',
+        'label'       => 'Google Docs & Sheets',
+        'url'         => 'https://docs.google.com/',
+        'icon'        => 'doc',
+        'color'       => 'bleu',
+        'badge'       => 'Google',
+        'description' => 'Création et édition collaborative de documents',
+        'new_tab'     => true,
+    ],
+
+    // ── Outils internes Wipsee ───────────────────────────────
+    [
+        'categorie'   => 'Outils internes Wipsee',
+        'label'       => 'Signature électronique',
+        'url'         => 'https://signature.maison-europe-wipsee.fr/',
+        'icon'        => 'pen',
+        'color'       => 'jaune',
+        'badge'       => 'SSO',
+        'description' => 'Envoyer, signer et archiver vos conventions et documents PDF',
+        'new_tab'     => true,
+    ],
+    [
+        'categorie'   => 'Outils internes Wipsee',
+        'label'       => 'Coffre-fort mots de passe',
+        'url'         => 'https://coffre.maison-europe-wipsee.fr/',
+        'icon'        => 'key',
+        'color'       => 'jaune',
+        'badge'       => 'SSO',
+        'description' => 'Accès partagés et identifiants sécurisés (Vaultwarden)',
+        'new_tab'     => true,
+    ],
+    [
+        'categorie'   => 'Outils internes Wipsee',
+        'label'       => 'WipsIA',
+        'url'         => 'https://ia.maison-europe-wipsee.fr/',
+        'icon'        => 'sparkles',
+        'color'       => 'rose',
+        'badge'       => 'SSO',
+        'description' => 'Assistant IA interne de la Maison de l’Europe des Landes',
+        'new_tab'     => true,
+    ],
+    [
+        'categorie'   => 'Outils internes Wipsee',
+        'label'       => 'Automatisations',
+        'url'         => 'https://automatisations.maison-europe-wipsee.fr/',
+        'icon'        => 'workflow',
+        'color'       => 'jaune',
+        'badge'       => 'Interne',
+        'description' => 'Scénarios et automatisations n8n de l’association',
+        'new_tab'     => true,
+    ],
+    [
+        'categorie'   => 'Outils internes Wipsee',
+        'label'       => 'Administration Wipsee',
+        'url'         => 'https://admin.maison-europe-wipsee.fr/',
+        'icon'        => 'shield',
+        'color'       => 'jaune',
+        'badge'       => 'Interne',
+        'description' => 'Interface d’administration interne MDE40',
+        'new_tab'     => true,
+    ],
+
+    // ── Sites & Plateformes ──────────────────────────────────
+    [
+        'categorie'   => 'Sites & Plateformes',
+        'label'       => 'Site web wipsee.fr',
+        'url'         => 'https://wipsee.fr/',
+        'icon'        => 'globe',
+        'color'       => 'vert',
+        'badge'       => '',
+        'description' => 'Site vitrine public de la Maison de l’Europe des Landes',
+        'new_tab'     => true,
+    ],
+    [
+        'categorie'   => 'Sites & Plateformes',
+        'label'       => 'Wipsee Connect',
+        'url'         => 'https://wipseeconnect.eu/',
+        'icon'        => 'users',
+        'color'       => 'vert',
+        'badge'       => '',
+        'description' => 'Plateforme Wipsee Connect',
+        'new_tab'     => true,
+    ],
+    [
+        'categorie'   => 'Sites & Plateformes',
+        'label'       => 'Wipsee Academy',
+        'url'         => 'https://wipsee.academy/',
+        'icon'        => 'book',
+        'color'       => 'vert',
+        'badge'       => '',
+        'description' => 'Plateforme de ressources et formations en ligne',
+        'new_tab'     => true,
+    ],
 ]);

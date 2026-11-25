@@ -1,44 +1,50 @@
 <?php
 // ============================================================
-//  Librairie OIDC — Synology SSO Server (wipsso)
-//
-//  Discovery confirmé :
-//  issuer     : https://sso.wipseeconnect.eu/webman/sso
-//  claims     : sub, username, email, groups, aud, iss, iat, exp
-//  scopes     : openid, email, groups
-//  signing    : RS256
+//  Client OpenID Connect — Keycloak (auth.sourirenumerique.fr)
+//  Royaume : wipsee-interne
 // ============================================================
 
 require_once dirname(__DIR__) . '/config.php';
 
-// ── Endpoints (hardcodés d'après discovery) ──────────────────
-define('OIDC_AUTH_URL',     'https://sso.wipseeconnect.eu/webman/sso/SSOOauth.cgi');
-define('OIDC_TOKEN_URL',    'https://sso.wipseeconnect.eu/webman/sso/SSOAccessToken.cgi');
-define('OIDC_USERINFO_URL', 'https://sso.wipseeconnect.eu/webman/sso/SSOUserInfo.cgi');
-
-
-// ── URL d'autorisation (redirect navigateur) ─────────────────
+function oidc_backchannel_url(string $publicUrl): string
+{
+    if (defined('OIDC_BACKCHANNEL_BASE') && OIDC_BACKCHANNEL_BASE !== '') {
+        return str_replace(rtrim(OIDC_ISSUER, '/'), rtrim(OIDC_BACKCHANNEL_BASE, '/'), $publicUrl);
+    }
+    return $publicUrl;
+}
 
 function oidc_authorization_url(string $state, string $nonce): string
 {
-    $params = http_build_query([
+    $params = [
         'response_type' => 'code',
         'client_id'     => OIDC_CLIENT_ID,
         'redirect_uri'  => OIDC_REDIRECT_URI,
-        'scope'         => OIDC_SCOPES,   // openid email groups
+        'scope'         => OIDC_SCOPES,
         'state'         => $state,
         'nonce'         => $nonce,
-    ]);
-
-    return OIDC_AUTH_URL . '?' . $params;
+    ];
+    if (defined('OIDC_IDP_HINT') && OIDC_IDP_HINT !== '') {
+        $params['kc_idp_hint'] = OIDC_IDP_HINT;
+    }
+    return OIDC_AUTH_URL . '?' . http_build_query($params);
 }
 
-
-// ── Échange code → tokens ────────────────────────────────────
+function oidc_logout_url(?string $idToken = null): string
+{
+    $params = [
+        'client_id'                => OIDC_CLIENT_ID,
+        'post_logout_redirect_uri' => rtrim(APP_URL, '/') . '/',
+    ];
+    if ($idToken) {
+        $params['id_token_hint'] = $idToken;
+    }
+    return OIDC_LOGOUT_URL . '?' . http_build_query($params);
+}
 
 function oidc_exchange_code(string $code): array
 {
-    $response = oidc_http_post(OIDC_TOKEN_URL, [
+    $response = oidc_http_post(oidc_backchannel_url(OIDC_TOKEN_URL), [
         'grant_type'    => 'authorization_code',
         'code'          => $code,
         'redirect_uri'  => OIDC_REDIRECT_URI,
@@ -46,235 +52,216 @@ function oidc_exchange_code(string $code): array
         'client_secret' => OIDC_CLIENT_SECRET,
     ]);
 
-    if (empty($response['id_token']) && empty($response['access_token'])) {
-        error_log('[OIDC] token response: ' . json_encode($response));
-        $msg = $response['error'] ?? 'réponse inattendue';
-        $desc = $response['error_description'] ?? json_encode($response);
-        throw new RuntimeException("Token endpoint : $msg — $desc");
+    if (empty($response['id_token']) || empty($response['access_token'])) {
+        $msg  = $response['error'] ?? 'réponse inattendue';
+        $desc = $response['error_description'] ?? '';
+        throw new RuntimeException("Échange de code refusé ($msg) : $desc");
     }
-
     return $response;
 }
 
-
-// ── Décodage et validation du JWT (ID token) ─────────────────
-// Validation RS256 via JWKS Synology.
-
-function oidc_decode_id_token(string $idToken): array
+function oidc_decode_and_verify_jwt(string $jwt, bool $checkAudience = true): array
 {
-    $parts = explode('.', $idToken);
+    $parts = explode('.', $jwt);
     if (count($parts) !== 3) {
-        throw new RuntimeException('ID token malformé');
+        throw new RuntimeException('Jeton JWT malformé');
     }
 
-    $header  = json_decode(base64url_decode($parts[0]), true) ?? [];
-    $payload = json_decode(base64url_decode($parts[1]), true);
-
-    if (!$payload) {
-        throw new RuntimeException('Payload JWT illisible');
+    $header  = json_decode(oidc_b64u_decode($parts[0]), true);
+    $payload = json_decode(oidc_b64u_decode($parts[1]), true);
+    if (!is_array($header) || !is_array($payload)) {
+        throw new RuntimeException('Contenu JWT illisible');
     }
 
-    // Vérification de l'issuer
-    $iss = rtrim($payload['iss'] ?? '', '/');
+    // 1. Issuer strict
+    $iss = rtrim((string) ($payload['iss'] ?? ''), '/');
     if ($iss !== rtrim(OIDC_ISSUER, '/')) {
-        error_log('[OIDC] issuer reçu: ' . $iss . ' — attendu: ' . OIDC_ISSUER);
-        // On ne bloque pas : sur certaines configs Synology l'issuer est en http local
+        throw new RuntimeException("Issuer invalide : {$iss}");
     }
 
-    // Expiration
-    if (isset($payload['exp']) && $payload['exp'] < time()) {
-        throw new RuntimeException('ID token expiré');
+    // 2. Expiration (tolérance 30 s)
+    if (!isset($payload['exp']) || ((int) $payload['exp'] + 30) < time()) {
+        throw new RuntimeException('Jeton expiré');
     }
 
-    // Audience
-    if (isset($payload['aud'])) {
-        $aud = is_array($payload['aud']) ? $payload['aud'] : [$payload['aud']];
-        if (!in_array(OIDC_CLIENT_ID, $aud, true)) {
-            throw new RuntimeException('Audience invalide : ' . implode(', ', $aud));
+    // 3. Audience / Authorized party
+    if ($checkAudience) {
+        $aud = $payload['aud'] ?? [];
+        $aud = is_array($aud) ? $aud : [$aud];
+        $azp = (string) ($payload['azp'] ?? '');
+        if (!in_array(OIDC_CLIENT_ID, $aud, true) && $azp !== OIDC_CLIENT_ID) {
+            throw new RuntimeException('Audience JWT invalide');
         }
     }
 
-    // Vérification signature RS256 via JWKS (si ext openssl disponible)
-    if (extension_loaded('openssl') && ($header['alg'] ?? '') === 'RS256') {
-        try {
-            jwt_verify_rs256($parts, $header['kid'] ?? null);
-        } catch (RuntimeException $e) {
-            error_log('[OIDC] Signature RS256 : ' . $e->getMessage());
-            // On log mais on ne bloque pas sur réseau local de confiance
-        }
+    // 4. Vérification cryptographique RS256 via JWKS Keycloak
+    if (($header['alg'] ?? '') !== 'RS256') {
+        throw new RuntimeException('Algorithme JWT non pris en charge : ' . ($header['alg'] ?? 'inconnu'));
     }
+    oidc_verify_rs256($parts, $header['kid'] ?? null);
 
     return $payload;
 }
 
-
-// ── Vérification signature RS256 via JWKS ────────────────────
-
-function jwt_verify_rs256(array $parts, ?string $kid): void
+function oidc_verify_rs256(array $parts, ?string $kid): void
 {
-    $jwks = oidc_http_get_raw(OIDC_JWKS_URI);
-    $keys = json_decode($jwks, true)['keys'] ?? [];
+    if (!extension_loaded('openssl')) {
+        throw new RuntimeException('Extension OpenSSL requise pour vérifier la signature JWT');
+    }
 
-    $key = null;
+    $raw  = oidc_http_get(oidc_backchannel_url(OIDC_JWKS_URI));
+    $jwks = json_decode($raw, true);
+    $keys = $jwks['keys'] ?? [];
+
+    $matched = null;
     foreach ($keys as $k) {
+        if (($k['kty'] ?? '') !== 'RSA') {
+            continue;
+        }
         if ($kid === null || ($k['kid'] ?? '') === $kid) {
-            $key = $k;
+            $matched = $k;
             break;
         }
     }
-
-    if (!$key) {
-        throw new RuntimeException('Clé JWKS introuvable (kid=' . $kid . ')');
+    if (!$matched) {
+        throw new RuntimeException('Clé publique JWKS introuvable');
     }
 
-    // Reconstruction de la clé publique RSA depuis n et e
-    $rsa = openssl_pkey_get_public(jwk_to_pem($key));
-    if (!$rsa) {
-        throw new RuntimeException('Impossible de charger la clé publique RSA');
+    $pem = oidc_jwk_to_pem($matched);
+    $pub = openssl_pkey_get_public($pem);
+    if (!$pub) {
+        throw new RuntimeException('Impossible de charger la clé publique JWKS');
     }
 
-    $data      = $parts[0] . '.' . $parts[1];
-    $signature = base64url_decode($parts[2]);
-    $result    = openssl_verify($data, $signature, $rsa, OPENSSL_ALGO_SHA256);
-
-    if ($result !== 1) {
+    $ok = openssl_verify($parts[0] . '.' . $parts[1], oidc_b64u_decode($parts[2]), $pub, OPENSSL_ALGO_SHA256);
+    if ($ok !== 1) {
         throw new RuntimeException('Signature JWT invalide');
     }
 }
 
-function jwk_to_pem(array $jwk): string
+function oidc_jwk_to_pem(array $jwk): string
 {
-    $n = base64url_decode($jwk['n']);
-    $e = base64url_decode($jwk['e']);
+    $n = oidc_b64u_decode($jwk['n']);
+    $e = oidc_b64u_decode($jwk['e']);
+    if (ord($n[0]) > 0x7f) {
+        $n = "\x00" . $n;
+    }
+    if (ord($e[0]) > 0x7f) {
+        $e = "\x00" . $e;
+    }
 
-    // Encode en DER puis convertit en PEM
-    $components = [
-        "\x02" . asn1_length(strlen($n)) . $n,
-        "\x02" . asn1_length(strlen($e)) . $e,
-    ];
-    $seq     = "\x30" . asn1_length(strlen($components[0]) + strlen($components[1])) . $components[0] . $components[1];
-    $bitstr  = "\x03" . asn1_length(strlen($seq) + 1) . "\x00" . $seq;
-    $algoid  = "\x30\x0d\x06\x09\x2a\x86\x48\x86\xf7\x0d\x01\x01\x01\x05\x00";
-    $der     = "\x30" . asn1_length(strlen($algoid) + strlen($bitstr)) . $algoid . $bitstr;
-    return "-----BEGIN PUBLIC KEY-----\n" . chunk_split(base64_encode($der), 64) . "-----END PUBLIC KEY-----\n";
+    $modulus  = "\x02" . oidc_asn1_len(strlen($n)) . $n;
+    $exponent = "\x02" . oidc_asn1_len(strlen($e)) . $e;
+    $seq      = "\x30" . oidc_asn1_len(strlen($modulus . $exponent)) . $modulus . $exponent;
+    $bitstr   = "\x03" . oidc_asn1_len(strlen($seq) + 1) . "\x00" . $seq;
+    $algoid   = "\x30\x0d\x06\x09\x2a\x86\x48\x86\xf7\x0d\x01\x01\x01\x05\x00";
+    $der      = "\x30" . oidc_asn1_len(strlen($algoid . $bitstr)) . $algoid . $bitstr;
+
+    return "-----BEGIN PUBLIC KEY-----\n" . chunk_split(base64_encode($der), 64, "\n") . "-----END PUBLIC KEY-----\n";
 }
 
-function asn1_length(int $len): string
+function oidc_asn1_len(int $len): string
 {
-    if ($len < 128) return chr($len);
+    if ($len < 128) {
+        return chr($len);
+    }
     $bytes = '';
-    for ($l = $len; $l > 0; $l >>= 8) $bytes = chr($l & 0xff) . $bytes;
+    while ($len > 0) {
+        $bytes = chr($len & 0xff) . $bytes;
+        $len >>= 8;
+    }
     return chr(0x80 | strlen($bytes)) . $bytes;
 }
-
-
-// ── Userinfo (complément si claims manquants dans le JWT) ─────
 
 function oidc_userinfo(string $accessToken): array
 {
     try {
-        $raw = oidc_http_get_raw(OIDC_USERINFO_URL, $accessToken);
-        return json_decode($raw, true) ?? [];
-    } catch (Exception $e) {
-        error_log('[OIDC] userinfo ignoré : ' . $e->getMessage());
+        $raw = oidc_http_get(oidc_backchannel_url(OIDC_USERINFO_URL), $accessToken);
+        return json_decode($raw, true) ?: [];
+    } catch (Throwable $e) {
+        error_log('[OIDC userinfo] ' . $e->getMessage());
         return [];
     }
 }
 
-
-// ── LDAP — nom complet uniquement (groups vient du JWT) ──────
-// Synology expose déjà "groups" dans le JWT.
-// LDAP sert uniquement à récupérer givenName/sn si besoin.
-
-function ldap_get_fullname(string $username): array
+function oidc_extract_roles(array $accessPayload, array $idPayload): array
 {
-    if (empty($username) || LDAP_BIND_PW === '') {
-        return [];
+    $roles = [];
+    foreach ([$accessPayload, $idPayload] as $src) {
+        if (!empty($src['realm_access']['roles']) && is_array($src['realm_access']['roles'])) {
+            $roles = array_merge($roles, $src['realm_access']['roles']);
+        }
+        if (!empty($src['resource_access'][OIDC_CLIENT_ID]['roles']) && is_array($src['resource_access'][OIDC_CLIENT_ID]['roles'])) {
+            $roles = array_merge($roles, $src['resource_access'][OIDC_CLIENT_ID]['roles']);
+        }
+        if (!empty($src['roles']) && is_array($src['roles'])) {
+            $roles = array_merge($roles, $src['roles']);
+        }
     }
-
-    $conn = @ldap_connect(LDAP_HOST, LDAP_PORT);
-    if (!$conn) return [];
-
-    ldap_set_option($conn, LDAP_OPT_PROTOCOL_VERSION, 3);
-    ldap_set_option($conn, LDAP_OPT_REFERRALS, 0);
-
-    if (!@ldap_bind($conn, LDAP_BIND_DN, LDAP_BIND_PW)) {
-        error_log('[LDAP] Bind échoué : ' . ldap_error($conn));
-        ldap_close($conn);
-        return [];
-    }
-
-    $filter = '(uid=' . ldap_escape($username, '', LDAP_ESCAPE_FILTER) . ')';
-    $result = @ldap_search($conn, LDAP_USERS_DN, $filter, ['givenname', 'sn', 'displayname'], 0, 1);
-
-    if (!$result || ldap_count_entries($conn, $result) === 0) {
-        ldap_close($conn);
-        return [];
-    }
-
-    $entry = ldap_get_entries($conn, $result);
-    ldap_close($conn);
-    return $entry[0] ?? [];
+    return array_values(array_unique(array_filter(array_map('strval', $roles))));
 }
 
-
-// ── Helpers HTTP ─────────────────────────────────────────────
-
-function oidc_http_get_raw(string $url, ?string $bearerToken = null): string
+function oidc_http_get(string $url, ?string $bearer = null): string
 {
     $headers = ['Accept: application/json'];
-    if ($bearerToken) {
-        $headers[] = 'Authorization: Bearer ' . $bearerToken;
+    if ($bearer) {
+        $headers[] = 'Authorization: Bearer ' . $bearer;
     }
-
     $ch = curl_init($url);
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT        => 8,
-        CURLOPT_SSL_VERIFYPEER => false,
-        CURLOPT_SSL_VERIFYHOST => 0,
+        CURLOPT_TIMEOUT        => 10,
         CURLOPT_HTTPHEADER     => $headers,
         CURLOPT_FOLLOWLOCATION => true,
     ]);
     $raw  = curl_exec($ch);
-    $info = curl_getinfo($ch);
+    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $err  = curl_error($ch);
     curl_close($ch);
 
-    if ($err)                   throw new RuntimeException("cURL [$url] : $err");
-    if ($info['http_code'] >= 400) throw new RuntimeException("HTTP {$info['http_code']} sur $url");
-
+    if ($err) {
+        throw new RuntimeException("Erreur réseau OIDC : $err");
+    }
+    if ($code >= 400) {
+        throw new RuntimeException("Erreur HTTP $code sur l’endpoint OIDC");
+    }
     return (string) $raw;
 }
 
-function oidc_http_post(string $url, array $data): array
+function oidc_http_post(string $url, array $fields): array
 {
     $ch = curl_init($url);
     curl_setopt_array($ch, [
         CURLOPT_POST           => true,
-        CURLOPT_POSTFIELDS     => http_build_query($data),
+        CURLOPT_POSTFIELDS     => http_build_query($fields),
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_TIMEOUT        => 8,
-        CURLOPT_SSL_VERIFYPEER => false,
-        CURLOPT_SSL_VERIFYHOST => 0,
-        CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_TIMEOUT        => 10,
         CURLOPT_HTTPHEADER     => [
             'Accept: application/json',
             'Content-Type: application/x-www-form-urlencoded',
         ],
     ]);
     $raw  = curl_exec($ch);
-    $info = curl_getinfo($ch);
+    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $err  = curl_error($ch);
     curl_close($ch);
 
-    if ($err)                      throw new RuntimeException("cURL POST [$url] : $err");
-    if ($info['http_code'] >= 400) throw new RuntimeException("HTTP {$info['http_code']} sur $url — $raw");
-
-    return json_decode($raw, true) ?? [];
+    if ($err) {
+        throw new RuntimeException("Erreur réseau POST OIDC : $err");
+    }
+    $json = json_decode((string) $raw, true) ?: [];
+    if ($code >= 400) {
+        $msg = $json['error_description'] ?? $json['error'] ?? "HTTP $code";
+        throw new RuntimeException("Keycloak a refusé l’échange : $msg");
+    }
+    return $json;
 }
 
-function base64url_decode(string $data): string
+function oidc_b64u_decode(string $data): string
 {
-    return base64_decode(strtr($data, '-_', '+/') . str_repeat('=', (4 - strlen($data) % 4) % 4));
+    $pad = strlen($data) % 4;
+    if ($pad) {
+        $data .= str_repeat('=', 4 - $pad);
+    }
+    return (string) base64_decode(strtr($data, '-_', '+/'));
 }

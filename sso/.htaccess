@@ -1,10 +1,4 @@
-# Autoriser l'accès aux fichiers PHP de ce dossier
 Options -Indexes
-<Files "*.php">
-    Require all granted
-</Files>
-
-# Bloquer l'accès direct à oidc.php (librairie interne uniquement)
 <Files "oidc.php">
     Require all denied
 </Files>

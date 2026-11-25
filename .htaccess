@@ -1,6 +1,6 @@
 Options -Indexes
 
-# Bloquer l'accès direct aux fichiers de configuration
-<Files "config.php">
+# Bloquer l'accès direct à la configuration et aux fichiers sensibles
+<FilesMatch "^(config(\.example)?\.php|README\.md|CLAUDE\.md|\..*)$">
     Require all denied
-</Files>
+</FilesMatch>

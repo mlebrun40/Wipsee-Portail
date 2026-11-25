@@ -1,18 +1,17 @@
-# Wipsee-Portail
+# Wipsee-Portail (v2.0.0)
 
-Portail d'accès associatif — Maison de l'Europe Wipsee 40
-
-## Installation
-
-1. Copiez `config.example.php` en `config.php` et remplissez vos identifiants
-2. Déposez les fichiers dans `/volume1/web/` sur le NAS Synology
-3. Configurez l'application SSO dans DSM → SSO Server
+Portail associatif interne de la **Maison de l'Europe des Landes — Wipsee** (`https://portail.maison-europe-wipsee.fr`).
 
 ## Fonctionnalités
 
-- Authentification SSO via Synology OIDC
-- Dashboard de liens groupés par catégorie
-- Visionneuse de scans (SCAN/SCAN)
-- Système de notifications email (SMTP local)
-- Gestion des utilisateurs DSM/LDAP (admin)
-- Interface admin pour gérer les liens
+- **Authentification SSO OpenID Connect** via Keycloak (`https://auth.sourirenumerique.fr/realms/wipsee-interne`, fédéré avec Google Workspace).
+- **Charte graphique officielle** basée sur [`MDE40-Wipsee/Wipsee-Design-System@v1.0.0`](https://github.com/MDE40-Wipsee/Wipsee-Design-System) (`tokens.css`, `wipsee.css`, `wipsee.js`, police Dosis).
+- **Accès Google Workspace** : Google Drive, Drives partagés, Gmail, Agenda, Meet, Docs & Sheets.
+- **Grille d'applications extensible** : ajout, édition, suppression, réorganisation, icônes, couleurs Wipsee et badges depuis `/admin/links.php` (stockage `data/links.json`).
+- **Profil utilisateur** (`/profile/`) et **journal des connexions** (`/admin/security.php`).
+
+## Installation
+
+1. Copiez `config.example.php` en `config.php` et renseignez `OIDC_CLIENT_SECRET` (jamais commité).
+2. Configurez le client OIDC `portail-wipsee` dans Keycloak (`wipsee-interne`) avec Redirect URI `https://portail.maison-europe-wipsee.fr/sso/callback.php`.
+3. Assurez les droits d'écriture web (`www-data`) sur `data/` pour `links.json` et `login_log.json`.

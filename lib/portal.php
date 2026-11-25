@@ -1,0 +1,323 @@
+<?php
+// ============================================================
+//  Librairie commune — Portail interne Wipsee (v2.0.0)
+//  Session, droits admin, gestion de la grille JSON, icônes SVG
+// ============================================================
+
+require_once dirname(__DIR__) . '/config.php';
+
+function portal_start_session(): void
+{
+    if (session_status() === PHP_SESSION_NONE) {
+        $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+        session_set_cookie_params([
+            'lifetime' => 0,
+            'path'     => '/',
+            'secure'   => $secure,
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+        session_start();
+    }
+}
+
+function portal_user(): ?array
+{
+    portal_start_session();
+    if (!isset($_SESSION['user']) || !is_array($_SESSION['user'])) {
+        return null;
+    }
+    $ttl = defined('SESSION_TTL') ? (int) SESSION_TTL : 28800;
+    if (!empty($_SESSION['user']['logged_at']) && (time() - (int) $_SESSION['user']['logged_at'] > $ttl)) {
+        unset($_SESSION['user']);
+        return null;
+    }
+    return $_SESSION['user'];
+}
+
+function portal_require_auth(string $redirect = '/'): array
+{
+    $user = portal_user();
+    if (!$user) {
+        header('Location: ' . SSO_LOGIN_URL . '?redirect=' . urlencode($redirect));
+        exit;
+    }
+    return $user;
+}
+
+function portal_is_admin(?array $user): bool
+{
+    if (!$user) {
+        return false;
+    }
+    $adminEmails = defined('ADMIN_EMAILS') ? array_map('mb_strtolower', ADMIN_EMAILS) : [];
+    $email = mb_strtolower((string) ($user['email'] ?? ''));
+    if ($email !== '' && in_array($email, $adminEmails, true)) {
+        return true;
+    }
+
+    $adminRoles = defined('ADMIN_ROLES') ? ADMIN_ROLES : ['admin', 'portail-admin'];
+    $userRoles  = array_merge($user['roles'] ?? [], $user['groups'] ?? []);
+    foreach ($adminRoles as $r) {
+        if (in_array($r, $userRoles, true)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function portal_require_admin(string $redirect = '/admin/links.php'): array
+{
+    $user = portal_require_auth($redirect);
+    if (!portal_is_admin($user)) {
+        http_response_code(403);
+        echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+           . '<title>Accès refusé — ' . htmlspecialchars(APP_SHORT) . '</title>'
+           . '<link rel="stylesheet" href="' . htmlspecialchars(WIPSEE_DS_CDN) . '/css/tokens.css">'
+           . '<link rel="stylesheet" href="' . htmlspecialchars(WIPSEE_DS_CDN) . '/css/wipsee.css">'
+           . '<link rel="stylesheet" href="/assets/portail.css">'
+           . '</head><body class="wp-page-center"><div class="wip-card wip-card--pole" style="--pole-color:var(--danger);max-width:440px;width:100%;text-align:center;">'
+           . '<p class="wip-card__eyebrow" style="color:var(--danger);">403 · Accès restreint</p>'
+           . '<h1 class="wip-card__title">Accès réservé aux administrateurs</h1>'
+           . '<p class="wip-card__excerpt">Votre compte (' . htmlspecialchars($user['email'] ?? '') . ') ne dispose pas des droits d’administration du portail.</p>'
+           . '<div style="margin-top:12px;"><a href="/" class="wip-btn wip-btn--primary">Retour au portail</a></div>'
+           . '</div></body></html>';
+        exit;
+    }
+    return $user;
+}
+
+function portal_csrf_token(string $key = 'portal_csrf'): string
+{
+    portal_start_session();
+    if (empty($_SESSION[$key])) {
+        $_SESSION[$key] = bin2hex(random_bytes(16));
+    }
+    return $_SESSION[$key];
+}
+
+function portal_links_file(): string
+{
+    return dirname(__DIR__) . '/data/links.json';
+}
+
+function portal_load_links(): array
+{
+    $file = portal_links_file();
+    if (is_file($file)) {
+        $data = json_decode((string) file_get_contents($file), true);
+        if (is_array($data) && count($data) > 0) {
+            return array_values($data);
+        }
+    }
+    return defined('PORTAL_LINKS') ? PORTAL_LINKS : [];
+}
+
+function portal_save_links(array $links): bool
+{
+    $file = portal_links_file();
+    $dir  = dirname($file);
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0750, true);
+    }
+    $clean = [];
+    foreach (array_values($links) as $item) {
+        $clean[] = [
+            'categorie'   => trim((string) ($item['categorie'] ?? 'Applications')),
+            'label'       => trim((string) ($item['label'] ?? '')),
+            'url'         => trim((string) ($item['url'] ?? '')),
+            'icon'        => trim((string) ($item['icon'] ?? 'globe')),
+            'color'       => in_array($item['color'] ?? 'bleu', ['bleu', 'jaune', 'vert', 'rose'], true) ? $item['color'] : 'bleu',
+            'badge'       => trim((string) ($item['badge'] ?? '')),
+            'description' => trim((string) ($item['description'] ?? '')),
+            'new_tab'     => isset($item['new_tab']) ? (bool) $item['new_tab'] : true,
+        ];
+    }
+    return file_put_contents(
+        $file,
+        json_encode($clean, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+        LOCK_EX
+    ) !== false;
+}
+
+function portal_color_var(string $color): string
+{
+    return match ($color) {
+        'jaune' => 'var(--jaune-ocre)',
+        'vert'  => 'var(--vert-olive)',
+        'rose'  => 'var(--rose-corail)',
+        default => 'var(--bleu-petrole)',
+    };
+}
+
+function portal_badge_class(string $badge): string
+{
+    $b = mb_strtolower(trim($badge));
+    return match ($b) {
+        'google'  => 'wip-badge--info',
+        'sso'     => 'wip-badge--succes',
+        'interne' => 'wip-badge--avertissement',
+        'nouveau' => 'wip-badge--danger',
+        default   => 'wip-badge--neutre',
+    };
+}
+
+function portal_initials(array $user): string
+{
+    $f = mb_substr(trim((string) ($user['firstname'] ?? '')), 0, 1);
+    $l = mb_substr(trim((string) ($user['lastname'] ?? '')), 0, 1);
+    $init = mb_strtoupper($f . $l);
+    if ($init === '') {
+        $init = mb_strtoupper(mb_substr((string) ($user['email'] ?? 'W'), 0, 2));
+    }
+    return $init;
+}
+
+function portal_greeting(): string
+{
+    $h = (int) date('G');
+    if ($h >= 5 && $h < 12) {
+        return 'Bonjour';
+    }
+    if ($h >= 12 && $h < 18) {
+        return 'Bon après-midi';
+    }
+    return 'Bonsoir';
+}
+
+function portal_date_fr(): string
+{
+    $jours = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+    $mois  = [1 => 'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+    return $jours[(int) date('w')] . ' ' . date('j') . ' ' . $mois[(int) date('n')] . ' ' . date('Y');
+}
+
+function portal_available_icons(): array
+{
+    return [
+        'drive'    => 'Google Drive / Cloud',
+        'folder'   => 'Dossier partagé',
+        'mail'     => 'Messagerie / Gmail',
+        'calendar' => 'Agenda / Calendrier',
+        'video'    => 'Visioconférence / Meet',
+        'doc'      => 'Documents / Docs & Sheets',
+        'pen'      => 'Signature électronique',
+        'key'      => 'Coffre-fort / Mots de passe',
+        'sparkles' => 'Intelligence artificielle',
+        'workflow' => 'Automatisations / n8n',
+        'shield'   => 'Administration / Sécurité',
+        'globe'    => 'Site web / Europe',
+        'users'    => 'Équipe / Communauté',
+        'book'     => 'Formations / Ressources',
+        'send'     => 'Communication / Envoi',
+        'heart'    => 'Associatif / Solidarité',
+        'external' => 'Lien externe',
+    ];
+}
+
+function portal_icon(string $name, int $size = 20): string
+{
+    $paths = [
+        'drive'    => '<path d="M12 3l7.5 13H15L7.5 3H12z"/><path d="M7.5 3L3 11l4.5 8h4.5L7.5 11"/><path d="M7.5 19h12l2-3.5H9.5"/>',
+        'folder'   => '<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/>',
+        'mail'     => '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+        'calendar' => '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+        'video'    => '<rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3v-4z"/>',
+        'doc'      => '<path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>',
+        'pen'      => '<path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/>',
+        'key'      => '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14.5 8.5l2 2"/>',
+        'sparkles' => '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M5 19l.7 1.8L7.5 21.5l-1.8.7L5 24l-.7-1.8-1.8-.7 1.8-.7L5 19z"/>',
+        'workflow' => '<rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="15" y="3" width="6" height="6" rx="1.5"/><rect x="9" y="15" width="6" height="6" rx="1.5"/><path d="M6 9v3a2 2 0 002 2h8a2 2 0 002-2V9M12 14v1"/>',
+        'shield'   => '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+        'globe'    => '<circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/>',
+        'users'    => '<path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/>',
+        'book'     => '<path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/>',
+        'send'     => '<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
+        'heart'    => '<path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 000-7.78z"/>',
+        'external' => '<path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
+    ];
+    $d = $paths[$name] ?? $paths['globe'];
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="' . $size . '" height="' . $size . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
+}
+
+function portal_render_head(string $title): void
+{
+    $fullTitle = htmlspecialchars($title . ' — ' . APP_SHORT);
+    $cdn       = htmlspecialchars(WIPSEE_DS_CDN);
+    $favicon   = htmlspecialchars(APP_LOGO_COULEUR);
+    $ver       = htmlspecialchars(APP_VERSION);
+    echo <<<HTML
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{$fullTitle}</title>
+  <link rel="icon" type="image/png" href="{$favicon}">
+  <link rel="stylesheet" href="{$cdn}/css/tokens.css">
+  <link rel="stylesheet" href="{$cdn}/css/wipsee.css">
+  <link rel="stylesheet" href="/assets/portail.css?v={$ver}">
+</head>
+HTML;
+}
+
+function portal_render_header(array $user, string $active = 'home'): void
+{
+    $isAdmin  = portal_is_admin($user);
+    $logo     = htmlspecialchars(APP_LOGO_HORIZONTAL);
+    $appName  = htmlspecialchars(APP_NAME);
+    $fullName = htmlspecialchars(trim(($user['firstname'] ?? '') . ' ' . ($user['lastname'] ?? '')) ?: ($user['email'] ?? 'Membre'));
+    $inits    = htmlspecialchars(portal_initials($user));
+
+    $homeCls  = $active === 'home'     ? ' wip-nav__link--active' : '';
+    $linksCls = $active === 'links'    ? ' wip-nav__link--active' : '';
+    $secCls   = $active === 'security' ? ' wip-nav__link--active' : '';
+    $profCls  = $active === 'profile'  ? ' wip-nav__link--active' : '';
+
+    echo '<header class="wip-header wp-header">';
+    echo '  <div class="wp-header__inner">';
+    echo '    <a class="wip-header__logo" href="/" aria-label="Accueil ' . $appName . '">';
+    echo '      <img src="' . $logo . '" alt="' . $appName . '">';
+    echo '      <span class="wp-header__tag">Portail interne</span>';
+    echo '    </a>';
+
+    echo '    <nav class="wip-nav" aria-label="Navigation principale">';
+    echo '      <a class="wip-nav__link' . $homeCls . '" href="/">Applications</a>';
+    echo '      <a class="wip-nav__link" href="https://drive.google.com/drive/shared-drives" target="_blank" rel="noopener noreferrer">Google Drive</a>';
+    echo '      <a class="wip-nav__link" href="https://mail.google.com/" target="_blank" rel="noopener noreferrer">Gmail</a>';
+    if ($isAdmin) {
+        echo '      <a class="wip-nav__link' . $linksCls . '" href="/admin/links.php">Gérer la grille</a>';
+        echo '      <a class="wip-nav__link' . $secCls . '" href="/admin/security.php">Connexions</a>';
+    }
+    echo '    </nav>';
+
+    echo '    <div class="wip-header__actions">';
+    echo '      <a href="/profile/" class="wp-user-chip' . $profCls . '" title="Voir mon profil">';
+    echo '        <span class="wp-user-chip__avatar">' . $inits . '</span>';
+    echo '        <span class="wp-user-chip__name">' . $fullName . '</span>';
+    echo '      </a>';
+    echo '      <a href="/?logout=1" class="wip-btn wip-btn--secondary wip-btn--sm">Déconnexion</a>';
+    echo '      <button class="wip-nav-toggle" type="button" aria-label="Ouvrir le menu" aria-expanded="false">';
+    echo '        <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 4h12M2 8h12M2 12h12"/></svg>';
+    echo '      </button>';
+    echo '    </div>';
+    echo '  </div>';
+    echo '</header>';
+}
+
+function portal_render_footer(): void
+{
+    $year = date('Y');
+    $ver  = htmlspecialchars(APP_VERSION);
+    $cdn  = htmlspecialchars(WIPSEE_DS_CDN);
+    echo <<<HTML
+<footer class="wp-footer">
+  <div class="wp-footer__inner">
+    <span>© {$year} Maison de l’Europe des Landes — Wipsee · Portail interne</span>
+    <span>Authentification SSO <strong>wipsee-interne</strong> · v{$ver}</span>
+  </div>
+</footer>
+<script src="{$cdn}/js/wipsee.js"></script>
+HTML;
+}
