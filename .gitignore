@@ -12,3 +12,8 @@ data/links.json
 Archive.zip
 data/login_log.json
 data/deposits/
+
+# Base documentaire et préférences (données, pas du code)
+data/docs/
+data/docs-medias/
+data/user_prefs.json
