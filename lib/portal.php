@@ -158,7 +158,24 @@ function portal_save_user_prefs(string $email, array $prefs): bool
     if (!isset($providers[$ai])) {
         $ai = 'gemini';
     }
-    $all[$key] = ['preferred_ai' => $ai, 'updated_at' => time()];
+    $all[$key] = array_merge(is_array($all[$key] ?? null) ? $all[$key] : [], ['preferred_ai' => $ai, 'updated_at' => time()]);
+    return file_put_contents(
+        $file,
+        json_encode($all, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+        LOCK_EX
+    ) !== false;
+}
+
+/** Enregistre une préférence simple (ex. drive_invite_off) sans toucher aux autres. */
+function portal_set_user_pref(string $email, string $name, $value): bool
+{
+    $key = mb_strtolower(trim($email));
+    if ($key === '') {
+        return false;
+    }
+    $file = portal_prefs_file();
+    $all  = is_file($file) ? (json_decode((string) file_get_contents($file), true) ?: []) : [];
+    $all[$key] = array_merge(is_array($all[$key] ?? null) ? $all[$key] : [], [$name => $value, 'updated_at' => time()]);
     return file_put_contents(
         $file,
         json_encode($all, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),

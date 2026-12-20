@@ -54,6 +54,11 @@ if ($isLoggedIn) {
     ];
     $searchDocs = $searchCfg['drive'] || $searchCfg['interne'];
 
+    // Invitation à synchroniser Google Drive (posée à la connexion par sso/callback.php, affichée une fois)
+    $driveInvite = GDRIVE_ENABLED && !empty($_SESSION['drive_invite']);
+    unset($_SESSION['drive_invite']);
+    $driveInviteCsrf = $driveInvite ? portal_csrf_token('drive_invite_csrf') : '';
+
     // Payload léger pour l'auto-suggestion JS
     $suggestData = array_map(function ($l) {
         return [
@@ -252,6 +257,57 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
 </main>
 
 <div id="wp-toast" class="wp-toast" role="status" hidden></div>
+
+<?php if ($driveInvite): ?>
+<!-- Invitation à synchroniser Google Drive (une fois par connexion, tant que le compte n'est pas lié) -->
+<div class="wip-modal-overlay wp-drive-invite" id="drive-invite">
+  <div class="wip-modal" role="dialog" aria-modal="true" aria-labelledby="drive-invite-titre" aria-describedby="drive-invite-texte">
+    <div class="wip-modal__header">
+      <h2 class="wip-modal__title" id="drive-invite-titre">Synchronisez votre portail avec Google Drive</h2>
+      <button type="button" class="wip-modal__close" data-modal-close aria-label="Fermer">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="wip-modal__body">
+      <div class="wp-drive-invite__icone" aria-hidden="true"><?= portal_icon('drive', 30) ?></div>
+      <p id="drive-invite-texte" class="wp-drive-invite__texte">
+        Retrouvez vos fichiers Google Drive et ceux des <strong>Drives partagés</strong> directement dans la barre de recherche du portail,
+        à côté des applications et des documents internes.
+      </p>
+      <ul class="wp-drive-invite__liste">
+        <li><?= portal_icon('shield', 16) ?> <span><strong>Lecture seule</strong> : le portail ne peut rien modifier ni supprimer.</span></li>
+        <li><?= portal_icon('users', 16) ?> <span>Vous ne voyez que <strong>vos</strong> fichiers, avec vos droits Google habituels.</span></li>
+        <li><?= portal_icon('star', 16) ?> <span>Une seule fois : Google vous demande votre accord, puis c’est terminé.</span></li>
+      </ul>
+    </div>
+    <div class="wip-modal__footer wp-drive-invite__pied">
+      <button type="button" class="wp-drive-invite__jamais" id="drive-invite-jamais">Ne plus me le proposer</button>
+      <span class="wp-drive-invite__boutons">
+        <button type="button" class="wip-btn wip-btn--secondary" data-modal-close>Plus tard</button>
+        <a class="wip-btn wip-btn--primary" id="drive-invite-ok" href="/sso/drive-link.php"><?= portal_icon('drive', 16) ?> Synchroniser avec Google Drive</a>
+      </span>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  var ov = document.getElementById('drive-invite');
+  var ok = document.getElementById('drive-invite-ok');
+  setTimeout(function () { ok.focus(); }, 50);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') ov.hidden = true; });
+  document.getElementById('drive-invite-jamais').addEventListener('click', function () {
+    var fd = new FormData();
+    fd.append('csrf', <?= json_encode($driveInviteCsrf) ?>);
+    fetch('/sso/drive-invite.php', { method: 'POST', body: fd, credentials: 'same-origin' }).catch(function () {});
+    ov.hidden = true;
+    var t = document.getElementById('wp-toast');
+    t.textContent = 'C’est noté. Vous pourrez synchroniser Google Drive plus tard depuis votre profil.';
+    t.hidden = false;
+    setTimeout(function () { t.hidden = true; }, 4500);
+  });
+})();
+</script>
+<?php endif; ?>
 
 <?php portal_render_footer(); ?>
 

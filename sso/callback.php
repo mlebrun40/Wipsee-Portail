@@ -125,7 +125,20 @@ $_SESSION['user'] = [
 // Jetons Keycloak gardés côté serveur (jamais envoyés au navigateur) : ils servent à
 // demander à Keycloak le jeton Google de l'utilisateur pour la recherche Drive.
 recherche_kc_store($tokens);
-unset($_SESSION['gdrive']);
+unset($_SESSION['gdrive'], $_SESSION['drive_invite']);
+
+// Invitation « Synchronisez votre portail avec Google Drive » : une fois par connexion,
+// seulement si le compte n'est pas encore lié et que la personne ne l'a pas refusée.
+// (Pas au retour d'une liaison : le résultat est déjà annoncé par un message.)
+if (GDRIVE_ENABLED && $kcActionStatus === '' && empty(portal_get_user_prefs($email)['drive_invite_off'])) {
+    try {
+        if (recherche_google_token()['status'] === 'link_required') {
+            $_SESSION['drive_invite'] = true;
+        }
+    } catch (Throwable $e) {
+        error_log('[callback] vérification Drive : ' . $e->getMessage());
+    }
+}
 
 // Journalisation des connexions (1000 dernières)
 $logDir  = dirname(__DIR__) . '/data';

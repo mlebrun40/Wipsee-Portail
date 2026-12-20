@@ -994,3 +994,27 @@ body {
   .wp-doc-fiche { padding: 20px; }
   .wp-doc-fiche__titre { font-size: 24px; }
 }
+
+/* ── Invitation Google Drive (v2.3.1) ── */
+.wp-drive-invite .wip-modal { max-width: 520px; width: calc(100% - 32px); }
+.wp-drive-invite__icone {
+  width: 56px; height: 56px; border-radius: 16px; margin-bottom: 14px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--info-fond); color: var(--bleu-petrole);
+}
+.wp-drive-invite__texte { margin: 0 0 14px; color: var(--ink); line-height: 1.6; }
+.wp-drive-invite__liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.wp-drive-invite__liste li { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--ink-muted); }
+.wp-drive-invite__liste svg { flex: none; margin-top: 2px; color: var(--vert-olive); }
+.wp-drive-invite__pied { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.wp-drive-invite__boutons { display: flex; flex-wrap: wrap; gap: 10px; margin-left: auto; }
+.wp-drive-invite__jamais {
+  border: 0; background: none; padding: 4px 0; cursor: pointer;
+  font: inherit; font-size: 12px; color: var(--ink-subtle); text-decoration: underline;
+}
+.wp-drive-invite__jamais:hover { color: var(--ink); }
+@media (max-width: 520px) {
+  .wp-drive-invite__boutons { width: 100%; }
+  .wp-drive-invite__boutons .wip-btn { flex: 1; justify-content: center; }
+  .wp-drive-invite__jamais { order: 2; margin: 0 auto; }
+}
