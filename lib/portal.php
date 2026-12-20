@@ -361,7 +361,7 @@ function portal_icon(string $name, int $size = 20): string
     return '<svg xmlns="http://www.w3.org/2000/svg" width="' . $size . '" height="' . $size . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
 }
 
-function portal_render_head(string $title): void
+function portal_render_head(string $title, string $extraHead = ''): void
 {
     $fullTitle = htmlspecialchars($title . ' — ' . APP_SHORT);
     $cdn       = htmlspecialchars(WIPSEE_DS_CDN);
@@ -378,6 +378,7 @@ function portal_render_head(string $title): void
   <link rel="stylesheet" href="{$cdn}/css/tokens.css">
   <link rel="stylesheet" href="{$cdn}/css/wipsee.css">
   <link rel="stylesheet" href="/assets/portail.css?v={$ver}">
+{$extraHead}
 </head>
 HTML;
 }
@@ -395,6 +396,7 @@ function portal_render_header(array $user, string $active = 'home'): void
     $linksCls = $active === 'links'    ? ' wip-nav__link--active' : '';
     $secCls   = $active === 'security' ? ' wip-nav__link--active' : '';
     $profCls  = $active === 'profile'  ? ' wip-nav__link--active' : '';
+    $docsCls  = $active === 'docs'     ? ' wip-nav__link--active' : '';
 
     echo '<header class="wip-header wp-header">';
     echo '  <div class="wp-header__inner">';
@@ -405,6 +407,7 @@ function portal_render_header(array $user, string $active = 'home'): void
 
     echo '    <nav class="wip-nav" aria-label="Navigation principale">';
     echo '      <a class="wip-nav__link' . $homeCls . '" href="/">Applications</a>';
+    echo '      <a class="wip-nav__link' . $docsCls . '" href="/docs/">Documents</a>';
     echo '      <a class="wip-nav__link" href="https://drive.google.com/drive/shared-drives" target="_blank" rel="noopener noreferrer">Google Drive</a>';
     echo '      <a class="wip-nav__link" href="https://mail.google.com/" target="_blank" rel="noopener noreferrer">Gmail</a>';
     if ($isAdmin) {

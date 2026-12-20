@@ -1,4 +1,4 @@
-# Portail interne Wipsee — v2.2.0
+# Portail interne Wipsee — v2.3.0
 
 Portail PHP 8.3 hébergé sur `wipsee-pologne` (100.116.32.2:8121, publié par le nginx de `coeur-01`, depuis le 17/12/2026) via le système `site` (`/srv/sites/portail-wipsee/src/`, domaine `https://portail.maison-europe-wipsee.fr`).
 
@@ -16,3 +16,10 @@ Portail PHP 8.3 hébergé sur `wipsee-pologne` (100.116.32.2:8121, publié par l
 - Keycloak : la connexion reste l'IdP **SAML** `google` (pas de jeton OAuth). L'IdP OIDC `google-drive` est en **liaison seule** + masqué + Store Tokens ; liaison par l'action applicative `kc_action=idp_link:google-drive` (`sso/drive-link.php`).
 - Rôle `broker/read-token` donné **uniquement au client portail** par un mappeur « Hardcoded Role » (`broker-read-token-portail`) — ne pas l'ajouter aux rôles par défaut (13 autres clients en fullScopeAllowed).
 - Interrupteurs dans `config.php` : `GDRIVE_ENABLED`, `GDRIVE_OAUTH_CLIENT_ID/SECRET` (refresh facultatif), `DOCS_INTERNES_MODE` (`off|mock|http`).
+
+## Base documentaire interne (v2.3.0, 20/12/2026)
+
+- `/docs/` (liste, recherche, rubriques), `/docs/<identifiant>` (fiche rendue par Parsedown en mode sûr), `/docs/editer.php` (Toast UI Editor 3.2.2 embarqué dans `assets/vendor/`, visuel par défaut, enregistre en Markdown), `/docs/media.php` (images, connexion obligatoire).
+- Stockage : `data/docs/<slug>.md` (en-tête titre/rubrique/acces/auteur/dates), versions précédentes dans `data/docs/.historique/<slug>/`, suppressions dans `data/docs/.corbeille/`, images dans `data/docs-medias/`.
+- Droits : lecture = toute l'équipe (`acces: equipe`) ou rédacteurs (`acces: administration`) ; écriture = `DOCS_EDITEURS_ROLES` (défaut `groupe:administration`) + admins du portail. Ces droits s'appliquent aussi dans `/api/search` (mode `DOCS_INTERNES_MODE = 'local'`).
+- Protection contre l'écrasement : un enregistrement est refusé si la fiche a changé depuis l'ouverture de l'éditeur.

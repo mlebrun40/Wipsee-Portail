@@ -464,7 +464,7 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
     // Défense en profondeur : jamais de « javascript: » ou « data: » même si le serveur en laissait passer.
     var url = /^(https?:\/\/|\/(?!\/))/i.test(d.url || '') ? d.url : '#';
     return '<li class="wp-suggest-item" role="option">' +
-      '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">' +
+      '<a href="' + escapeHtml(url) + '"' + (url.charAt(0) === '/' ? '' : ' target="_blank" rel="noopener noreferrer"') + '>' +
         '<span class="wp-suggest-item__icon" style="color:' + color + ';">' + icon + '</span>' +
         '<span class="wp-suggest-item__text">' +
           '<span class="wp-suggest-item__label"><span class="wp-doc-title">' + escapeHtml(d.title) + '</span>' +

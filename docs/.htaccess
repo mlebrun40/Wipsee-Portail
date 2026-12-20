@@ -1,0 +1,4 @@
+Options -Indexes
+RewriteEngine On
+# /docs/<identifiant> → fiche
+RewriteRule ^([a-z0-9]+(?:-[a-z0-9]+)*)/?$ index.php?d=$1 [L,QSA]

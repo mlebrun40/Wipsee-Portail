@@ -101,10 +101,9 @@ if (DOCS_INTERNES_MODE === 'off') {
     $sources['interne'] = ['status' => 'disabled'];
 }
 
-$email = (string) ($user['email'] ?? '');
 session_write_close();   // libère le verrou de session pendant les appels réseau
 
-$r = recherche_executer($q, $googleToken, $email);
+$r = recherche_executer($q, $googleToken, $user);
 $sources = array_merge($sources, $r['sources']);
 
 if (($sources['drive']['status'] ?? '') === 'token_expired') {

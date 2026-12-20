@@ -13,6 +13,7 @@
 
 require_once __DIR__ . '/portal.php';
 require_once dirname(__DIR__) . '/sso/oidc.php';
+require_once __DIR__ . '/docs.php';
 
 const RECHERCHE_DRIVE_MAX = 10;
 const RECHERCHE_TIMEOUT_S = 6;
@@ -230,8 +231,9 @@ function recherche_interne_mock(string $q): array
  * Interroge Drive (et la base interne si HTTP) en parallèle et renvoie la réponse unifiée.
  * À appeler APRÈS session_write_close() : plus aucun accès à $_SESSION ici.
  */
-function recherche_executer(string $q, ?string $googleToken, string $email): array
+function recherche_executer(string $q, ?string $googleToken, array $user): array
 {
+    $email   = (string) ($user['email'] ?? '');
     $mh      = curl_multi_init();
     $handles = [];
     if ($googleToken !== null) {
@@ -250,7 +252,12 @@ function recherche_executer(string $q, ?string $googleToken, string $email): arr
     $results = [];
 
     // Pendant que Drive répond, on traite la source locale.
-    if (DOCS_INTERNES_MODE === 'mock') {
+    if (DOCS_INTERNES_MODE === 'local') {
+        // Base documentaire du portail (data/docs) : droits de lecture appliqués ici.
+        $r = docs_pour_recherche($q, $user);
+        $sources['interne'] = ['status' => 'ok', 'count' => count($r)];
+        $results = array_merge($results, $r);
+    } elseif (DOCS_INTERNES_MODE === 'mock') {
         $r = recherche_interne_mock($q);
         $sources['interne'] = ['status' => 'ok', 'count' => count($r)];
         $results = array_merge($results, $r);
@@ -366,9 +373,7 @@ function recherche_type(string $t): array
 
 function recherche_normaliser(string $s): string
 {
-    $s = mb_strtolower($s, 'UTF-8');
-    $t = class_exists('Transliterator') ? Transliterator::create('NFD; [:Nonspacing Mark:] Remove; NFC') : null;
-    return $t ? (string) $t->transliterate($s) : $s;
+    return docs_normaliser($s);
 }
 
 // ── 5. HTTP ──

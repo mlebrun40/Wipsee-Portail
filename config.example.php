@@ -7,7 +7,7 @@
 // ── Identité & Design System Wipsee ──────────────────────────
 define('APP_NAME',    "Maison de l'Europe des Landes — Wipsee");
 define('APP_SHORT',   'Portail Wipsee');
-define('APP_VERSION', '2.2.0');
+define('APP_VERSION', '2.3.0');
 define('APP_URL',     'https://portail.maison-europe-wipsee.fr');
 define('MAIL_DOMAIN', 'maison-europe-wipsee.fr');
 
@@ -53,9 +53,12 @@ define('GDRIVE_OAUTH_CLIENT_ID',     '');
 define('GDRIVE_OAUTH_CLIENT_SECRET', '');
 
 // ── Recherche unifiée : base documentaire interne ──
-// 'off' (désactivée), 'mock' (5 documents d'exemple), 'http' (API JSON :
+// 'local' (base documentaire du portail, /docs/, fichiers Markdown dans data/docs),
+// 'off' (désactivée), 'mock' (5 documents d'exemple), 'http' (API JSON externe :
 // GET DOCS_INTERNES_URL?q=...&user=email → {"results":[{title,url,type,modified_at,location}]})
-define('DOCS_INTERNES_MODE',  'off');
+define('DOCS_INTERNES_MODE',  'local');
+// Rôles Keycloak autorisés à créer / modifier / supprimer des ressources (+ admins du portail)
+define('DOCS_EDITEURS_ROLES', ['groupe:administration']);
 define('DOCS_INTERNES_URL',   '');
 define('DOCS_INTERNES_TOKEN', '');
 

@@ -1,4 +1,4 @@
-# Wipsee-Portail (v2.2.0)
+# Wipsee-Portail (v2.3.0)
 
 Portail associatif interne de la **Maison de l'Europe des Landes — Wipsee** (`https://portail.maison-europe-wipsee.fr`).
 
@@ -9,6 +9,7 @@ Portail associatif interne de la **Maison de l'Europe des Landes — Wipsee** (`
 - **Accès Google Workspace** : Google Drive, Drives partagés, Gmail, Agenda, Meet, Docs & Sheets.
 - **Grille d'applications extensible** : ajout, édition, suppression, réorganisation, icônes, couleurs Wipsee et badges depuis `/admin/links.php` (stockage `data/links.json`).
 - **Recherche unifiée** (`/api/search`) : applications, base documentaire interne et Google Drive (Drives partagés compris) avec les droits réels de chaque utilisateur, via le jeton Google stocké par Keycloak.
+- **Base documentaire interne** (`/docs/`) : fiches en Markdown rédigées avec un éditeur visuel, réservées en écriture au groupe Administration.
 - **Profil utilisateur** (`/profile/`) et **journal des connexions** (`/admin/security.php`).
 
 ## Installation
