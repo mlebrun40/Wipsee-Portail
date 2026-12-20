@@ -36,6 +36,24 @@ if ($isLoggedIn) {
     $isAdmin    = portal_is_admin($user);
     $userAi     = portal_user_ai($user);
 
+    // Recherche unifiée (documents internes + Google Drive) — voir /api/search.php
+    $searchCfg = [
+        'drive'   => (bool) GDRIVE_ENABLED,
+        'interne' => DOCS_INTERNES_MODE !== 'off',
+        'flash'   => (string) ($_SESSION['flash_drive'] ?? ''),
+    ];
+    unset($_SESSION['flash_drive']);
+    if (($_GET['drive'] ?? '') === 'indisponible') {
+        $searchCfg['flash'] = 'indisponible';
+    }
+    $docIcons = [
+        'drive'  => portal_icon('drive', 18),
+        'folder' => portal_icon('folder', 18),
+        'doc'    => portal_icon('doc', 18),
+        'book'   => portal_icon('book', 18),
+    ];
+    $searchDocs = $searchCfg['drive'] || $searchCfg['interne'];
+
     // Payload léger pour l'auto-suggestion JS
     $suggestData = array_map(function ($l) {
         return [
@@ -126,7 +144,7 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
         id="app-search"
         type="search"
         class="wp-search-bar__input"
-        placeholder="Rechercher une application, poser une question à <?= htmlspecialchars($userAi['name']) ?> ou chercher sur Google…"
+        placeholder="Rechercher une application<?= $searchDocs ? ', un document' : '' ?>, poser une question à <?= htmlspecialchars($userAi['name']) ?> ou chercher sur Google…"
         autocomplete="off"
         role="combobox"
         aria-expanded="false"
@@ -139,8 +157,10 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
       <div id="suggest-box" class="wp-suggest-box" hidden>
         <ul id="suggest-list" class="wp-suggest-list" role="listbox"></ul>
         <div id="suggest-empty" class="wp-suggest-empty" hidden>
-          Aucune application interne ne correspond — lancez votre recherche sur le web ou avec <?= htmlspecialchars($userAi['name']) ?> :
+          Aucune application interne ne correspond<?= $searchDocs ? '.' : ' — lancez votre recherche sur le web ou avec ' . htmlspecialchars($userAi['name']) . ' :' ?>
         </div>
+        <!-- Résultats documents (base interne + Google Drive), remplis par /api/search -->
+        <div id="doc-results" class="wp-doc-results" aria-live="polite" hidden></div>
         <div class="wp-suggest-foot">
           <button type="button" class="wip-btn wip-btn--secondary wip-btn--sm" data-ext-search="google">
             <?= portal_icon('search', 14) ?> Rechercher avec Google
@@ -239,6 +259,8 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
 (function () {
   var APPS = <?= json_encode($suggestData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
   var USER_AI = <?= json_encode($userAi, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
+  var SEARCH_CFG = <?= json_encode($searchCfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>;
+  var DOC_ICONS = <?= json_encode($docIcons, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>;
 
   var input = document.getElementById('app-search');
   var clearBtn = document.getElementById('search-clear');
@@ -249,6 +271,7 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
   var sections = Array.prototype.slice.call(document.querySelectorAll('.wp-cat-section'));
   var emptyBox = document.getElementById('empty-search');
   var toastEl = document.getElementById('wp-toast');
+  var docBox = document.getElementById('doc-results');
 
   var activeCat = 'all';
   var selectedIdx = -1;
@@ -339,17 +362,170 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
     input.setAttribute('aria-expanded', 'true');
   }
 
+  function navItems() {
+    return Array.prototype.slice.call(suggestBox.querySelectorAll('.wp-suggest-item'));
+  }
+
   function updateSelection() {
-    var items = suggestList.querySelectorAll('.wp-suggest-item');
-    items.forEach(function (el, i) {
+    navItems().forEach(function (el, i) {
       el.classList.toggle('is-selected', i === selectedIdx);
+      if (i === selectedIdx) el.scrollIntoView({ block: 'nearest' });
     });
+  }
+
+  // ── Recherche de documents : debounce + annulation + petit cache ──────────
+  var DEBOUNCE_MS = 300;
+  var debounceT = null;
+  var inflight = null;
+  var docCache = new Map();
+  var lastDocs = { count: 0 };
+
+  var SOURCE_LABELS = { interne: 'Documents internes', drive: 'Google Drive' };
+  var TYPE_COLORS = {
+    doc: 'var(--bleu-petrole)', sheet: 'var(--vert-olive)', slides: 'var(--jaune-ocre)',
+    pdf: 'var(--rose-corail)', form: 'var(--violet, var(--bleu-petrole))', folder: 'var(--ink-muted)'
+  };
+  var dateFmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+
+  function cancelDocSearch() {
+    clearTimeout(debounceT);
+    if (inflight) { inflight.abort(); inflight = null; }
+  }
+
+  function scheduleDocSearch(raw) {
+    if (!docBox || (!SEARCH_CFG.drive && !SEARCH_CFG.interne)) return;
+    cancelDocSearch();
+    var q = (raw || '').trim();
+    if (q.length < 2) {
+      docBox.hidden = true;
+      docBox.innerHTML = '';
+      lastDocs = { count: 0 };
+      return;
+    }
+    if (docCache.has(q)) { renderDocs(docCache.get(q)); return; }
+    renderDocsMessage('<span class="wp-doc-spinner" aria-hidden="true"></span> Recherche dans les documents…');
+    debounceT = setTimeout(function () { fetchDocs(q); }, DEBOUNCE_MS);
+  }
+
+  function fetchDocs(q) {
+    var ctrl = new AbortController();
+    inflight = ctrl;
+    fetch('/api/search?q=' + encodeURIComponent(q), {
+      credentials: 'same-origin',
+      headers: { 'Accept': 'application/json' },
+      signal: ctrl.signal
+    }).then(function (r) {
+      if (r.status === 401) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          throw { auth: true, login: j.login_url || '/sso/login.php?reauth=1' };
+        });
+      }
+      if (r.status === 429) throw { rate: true };
+      if (!r.ok) throw { http: r.status };
+      return r.json();
+    }).then(function (data) {
+      if (inflight !== ctrl) return;
+      inflight = null;
+      var driveSt = data.sources && data.sources.drive ? data.sources.drive.status : 'ok';
+      if (driveSt === 'ok' || driveSt === 'disabled') {       // on ne garde pas les états à corriger
+        if (docCache.size >= 30) docCache.delete(docCache.keys().next().value);
+        docCache.set(q, data);
+      }
+      if ((input.value || '').trim() === q) renderDocs(data);
+    }).catch(function (e) {
+      if (e && e.name === 'AbortError') return;
+      if (inflight === ctrl) inflight = null;
+      if (e && e.auth) {
+        renderDocsMessage('Votre session a expiré. <a class="wp-doc-action" href="' + escapeHtml(e.login) + '">Se reconnecter</a>');
+      } else if (e && e.rate) {
+        renderDocsMessage('Trop de recherches d’affilée, patientez quelques secondes.');
+      } else {
+        renderDocsMessage('La recherche de documents est momentanément indisponible.');
+      }
+    });
+  }
+
+  function renderDocsMessage(html) {
+    lastDocs = { count: 0 };
+    docBox.innerHTML = '<p class="wp-doc-note">' + html + '</p>';
+    docBox.hidden = false;
+  }
+
+  function docItemHtml(d) {
+    var icon = d.type === 'folder' ? DOC_ICONS.folder
+      : (d.source === 'interne' ? DOC_ICONS.book : (TYPE_COLORS[d.type] ? DOC_ICONS.doc : DOC_ICONS.drive));
+    var color = TYPE_COLORS[d.type] || 'var(--bleu-petrole)';
+    var meta = [];
+    if (d.location) meta.push(escapeHtml(d.location));
+    if (d.modified_at) {
+      var dt = new Date(d.modified_at);
+      if (!isNaN(dt)) meta.push('modifié le ' + dateFmt.format(dt));
+    }
+    // Défense en profondeur : jamais de « javascript: » ou « data: » même si le serveur en laissait passer.
+    var url = /^(https?:\/\/|\/(?!\/))/i.test(d.url || '') ? d.url : '#';
+    return '<li class="wp-suggest-item" role="option">' +
+      '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">' +
+        '<span class="wp-suggest-item__icon" style="color:' + color + ';">' + icon + '</span>' +
+        '<span class="wp-suggest-item__text">' +
+          '<span class="wp-suggest-item__label"><span class="wp-doc-title">' + escapeHtml(d.title) + '</span>' +
+            '<span class="wp-doc-type">' + escapeHtml(d.type_label) + '</span></span>' +
+          '<span class="wp-suggest-item__desc">' + meta.join(' · ') + '</span>' +
+        '</span>' +
+      '</a></li>';
+  }
+
+  function sourceStatusHtml(src, st, data) {
+    var link = escapeHtml(data.drive_link_url || '/sso/drive-link.php');
+    switch (st.status) {
+      case 'link_required':
+        return '<p class="wp-doc-note">Reliez votre compte Google une fois pour chercher dans vos fichiers et Drives partagés. ' +
+               (st.detail && st.detail.indexOf('n’est pas') !== -1 ? '<strong>' + escapeHtml(st.detail) + '.</strong> ' : '') +
+               '<a class="wp-doc-action" href="' + link + '">Connecter mon Google Drive</a></p>';
+      case 'token_expired':
+        return '<p class="wp-doc-note">Votre autorisation Google a expiré. <a class="wp-doc-action" href="' + link + '">Reconnecter Google Drive</a></p>';
+      case 'session_expired':
+        return '<p class="wp-doc-note">Votre session a expiré. <a class="wp-doc-action" href="' +
+               escapeHtml(data.login_url || '/sso/login.php?reauth=1') + '">Se reconnecter</a></p>';
+      case 'error':
+        return '<p class="wp-doc-note">' + escapeHtml(st.detail || 'Source indisponible') + '.</p>';
+      default:
+        return '';
+    }
+  }
+
+  function renderDocs(data) {
+    var html = '';
+    var total = 0;
+    ['interne', 'drive'].forEach(function (src) {
+      if (!SEARCH_CFG[src]) return;
+      var st = (data.sources && data.sources[src]) || { status: 'ok' };
+      if (st.status === 'disabled') return;
+      var items = (data.results || []).filter(function (r) { return r.source === src; });
+      total += items.length;
+      html += '<div class="wp-doc-group" role="group" aria-label="' + SOURCE_LABELS[src] + '">' +
+        '<div class="wp-doc-group__head"><span>' + SOURCE_LABELS[src] + '</span>' +
+        (st.status === 'ok' ? '<span>' + items.length + '</span>' : '') + '</div>';
+      if (st.status !== 'ok') {
+        html += sourceStatusHtml(src, st, data);
+      } else if (items.length === 0) {
+        html += '<p class="wp-doc-note">Aucun document trouvé.</p>';
+      } else {
+        html += '<ul class="wp-suggest-list wp-doc-list" role="listbox">' + items.map(docItemHtml).join('') + '</ul>';
+      }
+      html += '</div>';
+    });
+    lastDocs = { count: total };
+    docBox.innerHTML = html;
+    docBox.hidden = html === '';
+    selectedIdx = -1;
+    updateSelection();
   }
 
   function applyFilters() {
     var q = (input.value || '').trim().toLowerCase();
     if (clearBtn) clearBtn.hidden = (q === '');
     renderSuggestions(q);
+    scheduleDocSearch(input.value);
 
     var visibleTotal = 0;
     sections.forEach(function (sec) {
@@ -375,33 +551,37 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
   if (input) {
     input.addEventListener('input', applyFilters);
     input.addEventListener('focus', function () {
-      if ((input.value || '').trim() !== '') renderSuggestions(input.value.trim().toLowerCase());
+      if ((input.value || '').trim() !== '') {
+        renderSuggestions(input.value.trim().toLowerCase());
+        if (docBox && docBox.innerHTML !== '') docBox.hidden = false;
+      }
     });
     input.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
+        cancelDocSearch();
         suggestBox.hidden = true;
         input.setAttribute('aria-expanded', 'false');
         return;
       }
-      if (e.key === 'ArrowDown' && currentMatches.length > 0) {
+      var items = navItems();
+      if (e.key === 'ArrowDown' && items.length > 0) {
         e.preventDefault();
-        selectedIdx = (selectedIdx + 1) % currentMatches.length;
+        selectedIdx = (selectedIdx + 1) % items.length;
         updateSelection();
         return;
       }
-      if (e.key === 'ArrowUp' && currentMatches.length > 0) {
+      if (e.key === 'ArrowUp' && items.length > 0) {
         e.preventDefault();
-        selectedIdx = (selectedIdx - 1 + currentMatches.length) % currentMatches.length;
+        selectedIdx = (selectedIdx - 1 + items.length) % items.length;
         updateSelection();
         return;
       }
       if (e.key === 'Enter') {
-        if (selectedIdx >= 0 && currentMatches[selectedIdx]) {
+        var sel = selectedIdx >= 0 && items[selectedIdx] ? items[selectedIdx].querySelector('a') : null;
+        if (sel) {
           e.preventDefault();
-          var app = currentMatches[selectedIdx];
-          if (app.new_tab) window.open(app.url, '_blank', 'noopener,noreferrer');
-          else window.location.href = app.url;
-        } else if ((input.value || '').trim() !== '' && currentMatches.length === 0) {
+          sel.click();   // respecte target="_blank" et rel
+        } else if ((input.value || '').trim() !== '' && currentMatches.length === 0 && lastDocs.count === 0) {
           e.preventDefault();
           launchExternal('google');
         }
@@ -425,6 +605,7 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
 
   if (clearBtn) {
     clearBtn.addEventListener('click', function () {
+      cancelDocSearch();
       input.value = '';
       applyFilters();
       input.focus();
@@ -445,6 +626,18 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
       }
     });
   });
+
+  // Retour de la liaison Google Drive (action Keycloak idp_link)
+  var FLASH = {
+    success: 'Google Drive est relié : vos fichiers et Drives partagés apparaissent dans la recherche.',
+    cancelled: 'Liaison Google Drive annulée.',
+    error: 'La liaison Google Drive a échoué. Réessayez ou contactez l’administrateur.',
+    indisponible: 'La recherche Google Drive n’est pas encore activée sur le portail.'
+  };
+  if (SEARCH_CFG.flash && FLASH[SEARCH_CFG.flash]) {
+    showToast(FLASH[SEARCH_CFG.flash]);
+    if (window.history && history.replaceState && location.search) history.replaceState(null, '', '/');
+  }
 
   filterBtns.forEach(function (btn) {
     btn.addEventListener('click', function () {

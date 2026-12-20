@@ -5,6 +5,7 @@
 
 require_once dirname(__DIR__) . '/lib/portal.php';
 require_once __DIR__ . '/oidc.php';
+require_once dirname(__DIR__) . '/lib/recherche.php';
 
 portal_start_session();
 
@@ -24,6 +25,16 @@ function render_oidc_error(string $title, string $detail = ''): void
     echo '  </div>';
     echo '</div></body></html>';
     exit;
+}
+
+// Retour d'une action applicative (liaison Google Drive) : statut transmis à l'accueil.
+$kcActionStatus = (string) ($_GET['kc_action_status'] ?? '');
+if ($kcActionStatus !== '' && in_array($kcActionStatus, ['success', 'cancelled', 'error'], true)) {
+    $_SESSION['flash_drive'] = $kcActionStatus;
+    if (empty($_GET['code']) && portal_user() !== null) {
+        header('Location: /');
+        exit;
+    }
 }
 
 if (!empty($_GET['error'])) {
@@ -110,6 +121,11 @@ $_SESSION['user'] = [
     'id_token'        => $tokens['id_token'],
     'logged_at'       => time(),
 ];
+
+// Jetons Keycloak gardés côté serveur (jamais envoyés au navigateur) : ils servent à
+// demander à Keycloak le jeton Google de l'utilisateur pour la recherche Drive.
+recherche_kc_store($tokens);
+unset($_SESSION['gdrive']);
 
 // Journalisation des connexions (1000 dernières)
 $logDir  = dirname(__DIR__) . '/data';

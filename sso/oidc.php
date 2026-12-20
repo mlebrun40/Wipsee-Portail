@@ -14,7 +14,7 @@ function oidc_backchannel_url(string $publicUrl): string
     return $publicUrl;
 }
 
-function oidc_authorization_url(string $state, string $nonce): string
+function oidc_authorization_url(string $state, string $nonce, string $kcAction = ''): string
 {
     $params = [
         'response_type' => 'code',
@@ -26,6 +26,10 @@ function oidc_authorization_url(string $state, string $nonce): string
     ];
     if (defined('OIDC_IDP_HINT') && OIDC_IDP_HINT !== '') {
         $params['kc_idp_hint'] = OIDC_IDP_HINT;
+    }
+    if ($kcAction !== '') {
+        // Action applicative Keycloak (ex. « idp_link:google-drive »)
+        $params['kc_action'] = $kcAction;
     }
     return OIDC_AUTH_URL . '?' . http_build_query($params);
 }

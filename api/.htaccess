@@ -1,0 +1,4 @@
+Options -Indexes
+RewriteEngine On
+# URL propre : /api/search?q=... → search.php
+RewriteRule ^search$ search.php [L,QSA]

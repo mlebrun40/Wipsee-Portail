@@ -18,6 +18,10 @@ if (!empty($_GET['redirect']) && is_string($_GET['redirect']) && is_safe_local_r
     $redirect = $_GET['redirect'];
 }
 
+if (!empty($_GET['reauth'])) {
+    unset($_SESSION['user'], $_SESSION['kc'], $_SESSION['gdrive']);
+}
+
 if (portal_user() !== null) {
     header('Location: ' . ($redirect ?: '/'));
     exit;

@@ -135,6 +135,21 @@ portal_render_head('Mon profil & paramètres');
     </form>
   </section>
 
+  <?php if (GDRIVE_ENABLED): ?>
+  <section id="google-drive" class="wip-card wip-card--pole" style="--pole-color:var(--vert-olive);margin-bottom:24px;">
+    <p class="wip-card__eyebrow">Recherche unifiée</p>
+    <h2 class="wip-card__title">Google Drive dans la recherche du portail</h2>
+    <p class="wip-card__excerpt">
+      Après une autorisation unique, la barre de recherche du portail affiche les fichiers de votre Drive et des Drives partagés
+      auxquels <strong>votre</strong> compte a accès, en lecture seule. Personne d’autre ne voit vos résultats.
+    </p>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;">
+      <a href="/sso/drive-link.php" class="wip-btn wip-btn--primary">Connecter ou reconnecter Google Drive</a>
+      <a href="<?= htmlspecialchars(OIDC_ACCOUNT_URL) ?>/#/account-security/linked-accounts" target="_blank" rel="noopener noreferrer" class="wip-btn wip-btn--secondary">Retirer l’autorisation</a>
+    </div>
+  </section>
+  <?php endif; ?>
+
   <div class="wp-profile-grid">
     <section class="wip-card wip-card--pole" style="--pole-color:var(--bleu-petrole);">
       <p class="wip-card__eyebrow">Compte & sécurité</p>

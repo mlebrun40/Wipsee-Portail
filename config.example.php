@@ -7,7 +7,7 @@
 // ── Identité & Design System Wipsee ──────────────────────────
 define('APP_NAME',    "Maison de l'Europe des Landes — Wipsee");
 define('APP_SHORT',   'Portail Wipsee');
-define('APP_VERSION', '2.1.0');
+define('APP_VERSION', '2.2.0');
 define('APP_URL',     'https://portail.maison-europe-wipsee.fr');
 define('MAIL_DOMAIN', 'maison-europe-wipsee.fr');
 
@@ -40,6 +40,24 @@ define('SSO_LOGIN_URL',      '/sso/login.php');
 
 // Durée de session locale (secondes) : 8 heures
 define('SESSION_TTL', 28800);
+
+// ── Recherche unifiée : Google Drive (via le jeton Google stocké par Keycloak) ──
+// Passer GDRIVE_ENABLED à true une fois l'IdP « google-drive » activé dans Keycloak
+// (client OAuth Google renseigné). Aucun compte de service n'est utilisé.
+define('GDRIVE_ENABLED',   false);
+define('GDRIVE_IDP_ALIAS', 'google-drive');
+// Facultatif : mêmes identifiants que le client OAuth Google de l'IdP. Ils servent
+// uniquement à rafraîchir un jeton Google expiré avec le refresh token stocké par Keycloak.
+// Laisser vide = l'utilisateur relie son compte quand l'autorisation expire.
+define('GDRIVE_OAUTH_CLIENT_ID',     '');
+define('GDRIVE_OAUTH_CLIENT_SECRET', '');
+
+// ── Recherche unifiée : base documentaire interne ──
+// 'off' (désactivée), 'mock' (5 documents d'exemple), 'http' (API JSON :
+// GET DOCS_INTERNES_URL?q=...&user=email → {"results":[{title,url,type,modified_at,location}]})
+define('DOCS_INTERNES_MODE',  'off');
+define('DOCS_INTERNES_URL',   '');
+define('DOCS_INTERNES_TOKEN', '');
 
 // ── Droits administrateurs du portail (gérer la grille d'applications & le journal) ──
 define('ADMIN_ROLES',  ['admin', 'google-admin', 'portail-admin']);
