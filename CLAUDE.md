@@ -1,6 +1,6 @@
 # Portail interne Wipsee — v2.2.0
 
-Portail PHP 8.3 hébergé sur `coeur-01` via le système `site` (`/srv/sites/portail-wipsee/src/`, domaine `https://portail.maison-europe-wipsee.fr`).
+Portail PHP 8.3 hébergé sur `wipsee-pologne` (100.116.32.2:8121, publié par le nginx de `coeur-01`, depuis le 17/12/2026) via le système `site` (`/srv/sites/portail-wipsee/src/`, domaine `https://portail.maison-europe-wipsee.fr`).
 
 ## Architecture
 
