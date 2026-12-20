@@ -291,9 +291,12 @@ function recherche_executer(string $q, ?string $googleToken, array $user): array
             $sources['drive'] = ['status' => 'token_expired', 'detail' => 'Jeton Google expiré'];
         } elseif ($code === 403) {
             $reason = json_decode($body, true)['error']['errors'][0]['reason'] ?? '';
-            $sources['drive'] = $reason === 'insufficientPermissions'
-                ? ['status' => 'link_required', 'detail' => 'Autorisation Drive insuffisante : reliez à nouveau votre compte']
-                : ['status' => 'error', 'detail' => 'Google Drive a refusé la requête'];
+            error_log("[recherche] Drive HTTP 403 : $reason");
+            $sources['drive'] = match ($reason) {
+                'insufficientPermissions' => ['status' => 'link_required', 'detail' => 'Autorisation Drive insuffisante : reliez à nouveau votre compte'],
+                'accessNotConfigured'     => ['status' => 'error', 'detail' => 'L’API Google Drive n’est pas activée dans le projet Google Cloud'],
+                default                   => ['status' => 'error', 'detail' => 'Google Drive a refusé la requête'],
+            };
         } else {
             error_log("[recherche] Drive HTTP $code " . curl_error($h));
             $sources['drive'] = ['status' => 'error', 'detail' => 'Google Drive est injoignable'];
