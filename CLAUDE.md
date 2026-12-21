@@ -1,4 +1,4 @@
-# Portail interne Wipsee — v2.4.1
+# Portail interne Wipsee — v2.5.0
 
 Portail PHP 8.3 hébergé sur `wipsee-pologne` (100.116.32.2:8121, publié par le nginx de `coeur-01`, depuis le 17/12/2026) via le système `site` (`/srv/sites/portail-wipsee/src/`, domaine `https://portail.maison-europe-wipsee.fr`).
 
@@ -32,3 +32,10 @@ Portail PHP 8.3 hébergé sur `wipsee-pologne` (100.116.32.2:8121, publié par l
 - Stockage : `data/badges/badges.sqlite` (badges, destinataires, attributions) + `images/` (PNG ré-encodés, noms aléatoires), `qr/`, `finaux/` (régénérables).
 - Mail : PHPMailer via `BADGES_SMTP_*` (Gmail notifications@, mot de passe d'application dans `config.php` seulement). Échec → `mail_erreur`, bouton « Renvoyer » dans l'historique.
 - Bibliothèques embarquées dans `lib/vendor/` (pas de Composer dans le conteneur) : chillerlan/php-qrcode 6.0.1, PHPMailer 7.1.1.
+
+## Newsletters (v2.5.0, 21/12/2026)
+
+- `/newsletters/` (éditions, ouverture d'une édition mensuelle `AAAA-MM` unique, reprise facultative des projets du mois précédent), `/newsletters/edition.php?id=` (projets → éléments texte Markdown / photos multiples / liens), `apercu.php` (contenu assemblé, copie HTML + texte, impression), `photos.php` (ZIP rangé par projet + `legendes.txt`), `media.php` (photos, connexion obligatoire).
+- Droits : contributeurs = toute personne connectée (ou `NEWSLETTERS_CONTRIBUTEURS_ROLES` si non vide) ; ils ajoutent des projets/éléments et modifient **leurs** éléments tant que l'édition est ouverte. Gestion = `NEWSLETTERS_GESTION_ROLES` (défaut `groupe:newsletters` + `groupe:administration`) + admins : ouvrir/clôturer/marquer envoyée, ordonner, tout modifier jusqu'à l'envoi.
+- Stockage : `data/newsletters/newsletters.sqlite` (editions, projets, elements) + `photos/` (ré-encodées JPEG q88 ou PNG si transparence, orientation EXIF appliquée en PHP pur — pas d'extension exif —, max 2400 px, noms aléatoires), suppressions dans `photos/.corbeille/`.
+- En-tête : la navigation se replie dans le bouton ☰ sous 1200 px (trop de liens pour les admins).

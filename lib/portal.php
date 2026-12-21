@@ -428,6 +428,7 @@ function portal_render_header(array $user, string $active = 'home'): void
     $profCls  = $active === 'profile'  ? ' wip-nav__link--active' : '';
     $docsCls  = $active === 'docs'     ? ' wip-nav__link--active' : '';
     $badgCls  = $active === 'badges'   ? ' wip-nav__link--active' : '';
+    $nlCls    = $active === 'newsletters' ? ' wip-nav__link--active' : '';
 
     echo '<header class="wip-header wp-header">';
     echo '  <div class="wp-header__inner">';
@@ -439,6 +440,7 @@ function portal_render_header(array $user, string $active = 'home'): void
     echo '    <nav class="wip-nav" aria-label="Navigation principale">';
     echo '      <a class="wip-nav__link' . $homeCls . '" href="/">Applications</a>';
     echo '      <a class="wip-nav__link' . $docsCls . '" href="/docs/">Documents</a>';
+    echo '      <a class="wip-nav__link' . $nlCls . '" href="/newsletters/">Newsletters</a>';
     if (portal_peut_gerer_badges($user)) {
         echo '      <a class="wip-nav__link' . $badgCls . '" href="/badges/">Badges</a>';
     }

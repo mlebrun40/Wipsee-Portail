@@ -7,7 +7,7 @@
 // ── Identité & Design System Wipsee ──────────────────────────
 define('APP_NAME',    "Maison de l'Europe des Landes — Wipsee");
 define('APP_SHORT',   'Portail Wipsee');
-define('APP_VERSION', '2.4.1');
+define('APP_VERSION', '2.5.0');
 define('APP_URL',     'https://portail.maison-europe-wipsee.fr');
 define('MAIL_DOMAIN', 'maison-europe-wipsee.fr');
 
@@ -72,6 +72,12 @@ define('BADGES_SMTP_USER', 'notifications@maison-europe-wipsee.fr');
 define('BADGES_SMTP_PASS', '');
 define('BADGES_SMTP_FROM', 'notifications@maison-europe-wipsee.fr');
 define('BADGES_REPLY_TO',  'contact@maison-europe-wipsee.fr');
+
+// ── Préparation des newsletters (/newsletters/) ──
+// Ouvrir / clôturer une édition, réorganiser, modifier toute contribution (+ admins du portail)
+define('NEWSLETTERS_GESTION_ROLES', ['groupe:newsletters', 'groupe:administration']);
+// Qui peut contribuer ([] = toute personne connectée au portail)
+define('NEWSLETTERS_CONTRIBUTEURS_ROLES', []);
 
 // ── Droits administrateurs du portail (gérer la grille d'applications & le journal) ──
 define('ADMIN_ROLES',  ['admin', 'google-admin', 'portail-admin']);
