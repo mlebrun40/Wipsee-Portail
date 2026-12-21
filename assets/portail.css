@@ -250,14 +250,6 @@ body {
   color: var(--ink);
 }
 
-.wp-search-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
-}
 
 
 

@@ -1,4 +1,4 @@
-# Portail interne Wipsee — v2.13.0
+# Portail interne Wipsee — v2.13.1
 
 Portail PHP 8.3 hébergé sur `wipsee-pologne` (100.116.32.2:8121, publié par le nginx de `coeur-01`, depuis le 17/12/2026) via le système `site` (`/srv/sites/portail-wipsee/src/`, domaine `https://portail.maison-europe-wipsee.fr`).
 
@@ -96,3 +96,4 @@ Portail PHP 8.3 hébergé sur `wipsee-pologne` (100.116.32.2:8121, publié par l
 ## Recherche « avec l'IA » retirée (v2.13.0, 21/12/2026)
 - Supprimés à la demande : boutons « Rechercher avec <IA> », bouton « Mon IA préférée » (accueil) et étoile IA de l'en-tête, réglage « Mon IA préférée » du profil, `portal_ai_providers()` / `portal_user_ai()`. La barre centrale cherche les applications, les documents (base interne + Drive) et propose Google.
 - `data/user_prefs.json` reste utilisé pour les préférences simples (`drive_invite_off`) ; l'ancienne clé `preferred_ai` y est ignorée. La tuile « Wips'IA » de la grille (application) n'est pas concernée.
+- **v2.13.1** : le bouton « Rechercher avec Google » n'existe plus que dans la liste déroulante de la recherche (retiré sous la barre et dans le bloc « aucune application ») ; Genre des candidatures = Homme / Femme / Autre (`autre`) / Je ne souhaite pas répondre (`nsp`, clé conservée pour les réponses existantes).

@@ -166,12 +166,6 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
       </div>
     </div>
 
-    <!-- Deux boutons directs sous la barre quand rien n'est encore tapé (ou en accès permanent) -->
-    <div class="wp-search-actions" id="search-default-actions">
-      <button type="button" class="wip-btn wip-btn--secondary" data-ext-search="google">
-        <?= portal_icon('search', 15) ?> Rechercher avec Google
-      </button>
-    </div>
   </section>
 
   <!-- Filtres par catégorie -->
@@ -233,10 +227,7 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
   <?php endforeach; ?>
 
   <div id="empty-search" class="wp-empty-search" hidden>
-    <p style="margin:0 0 12px;">Aucune application interne ne correspond à votre recherche.</p>
-    <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;">
-      <button type="button" class="wip-btn wip-btn--secondary" data-ext-search="google">Rechercher avec Google</button>
-    </div>
+    <p style="margin:0;">Aucune application interne ne correspond à votre recherche.</p>
   </div>
 </main>
 

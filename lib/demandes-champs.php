@@ -99,7 +99,7 @@ function demandes_champs_identite(bool $naissance): array
     ];
     if ($naissance) {
         $c[] = ['cle' => 'date_naissance', 'label' => 'Date de naissance', 'type' => 'date', 'requis' => true, 'colonne' => true, 'auto' => 'bday'];
-        $c[] = ['cle' => 'genre', 'label' => 'Genre', 'type' => 'radio', 'requis' => true, 'options' => ['homme' => 'Homme', 'femme' => 'Femme', 'nsp' => 'Je ne souhaite pas répondre']];
+        $c[] = ['cle' => 'genre', 'label' => 'Genre', 'type' => 'radio', 'requis' => true, 'options' => ['homme' => 'Homme', 'femme' => 'Femme', 'autre' => 'Autre', 'nsp' => 'Je ne souhaite pas répondre']];
     }
     $c[] = ['cle' => 'email', 'label' => 'E-mail', 'type' => 'email', 'requis' => true, 'colonne' => true, 'auto' => 'email'];
     $c[] = ['cle' => 'telephone', 'label' => 'Téléphone', 'type' => 'tel', 'requis' => true, 'colonne' => true, 'auto' => 'tel'];
