@@ -1,4 +1,4 @@
-# Portail interne Wipsee — v2.4.0
+# Portail interne Wipsee — v2.4.1
 
 Portail PHP 8.3 hébergé sur `wipsee-pologne` (100.116.32.2:8121, publié par le nginx de `coeur-01`, depuis le 17/12/2026) via le système `site` (`/srv/sites/portail-wipsee/src/`, domaine `https://portail.maison-europe-wipsee.fr`).
 

@@ -1127,3 +1127,20 @@ body {
 @media (max-width: 700px) { .wp-badges-table { min-width: 0; } }
 .wp-badge-carte__image, .wp-badge-carte__final { display: block; margin: 12px auto 0; }
 .wp-badges-sous a { color: var(--bleu-petrole-texte); }
+
+/* ---------- En-tête sur petit écran (corrige un débordement horizontal, v2.4.1) ---------- */
+@media (max-width: 520px) {
+  .wp-header__inner { gap: 8px; padding-left: 16px; padding-right: 16px; }
+  .wip-header__actions { gap: 6px; flex-wrap: nowrap; min-width: 0; }
+  .wip-header__logo img { height: 26px; width: auto; }
+  .wp-ai-star-btn { padding: 6px 8px; }
+  .wp-ai-star-btn span { display: none; }
+  .wp-user-chip { padding: 2px; }
+  .wip-header__actions .wip-btn--sm { padding-left: 10px; padding-right: 10px; }
+}
+@media (max-width: 360px) {
+  .wp-header__inner { padding-left: 12px; padding-right: 12px; gap: 6px; }
+  .wip-header__actions { gap: 4px; }
+  .wip-header__logo img { height: 22px; }
+  .wip-header__actions .wip-btn--sm { padding-left: 8px; padding-right: 8px; }
+}
