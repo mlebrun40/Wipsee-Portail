@@ -1,4 +1,4 @@
-# Portail interne Wipsee — v2.3.0
+# Portail interne Wipsee — v2.4.0
 
 Portail PHP 8.3 hébergé sur `wipsee-pologne` (100.116.32.2:8121, publié par le nginx de `coeur-01`, depuis le 17/12/2026) via le système `site` (`/srv/sites/portail-wipsee/src/`, domaine `https://portail.maison-europe-wipsee.fr`).
 
@@ -23,3 +23,12 @@ Portail PHP 8.3 hébergé sur `wipsee-pologne` (100.116.32.2:8121, publié par l
 - Stockage : `data/docs/<slug>.md` (en-tête titre/rubrique/acces/auteur/dates), versions précédentes dans `data/docs/.historique/<slug>/`, suppressions dans `data/docs/.corbeille/`, images dans `data/docs-medias/`.
 - Droits : lecture = toute l'équipe (`acces: equipe`) ou rédacteurs (`acces: administration`) ; écriture = `DOCS_EDITEURS_ROLES` (défaut `groupe:administration`) + admins du portail. Ces droits s'appliquent aussi dans `/api/search` (mode `DOCS_INTERNES_MODE = 'local'`).
 - Protection contre l'écrasement : un enregistrement est refusé si la fiche a changé depuis l'ouverture de l'éditeur.
+
+## Badges numériques (v2.4.0, 21/12/2026)
+
+- Repris de `wipseeconnect.eu/badges` (code PHP du client, MySQL `wipseefbdd` sur pologne) ; données importées par `outils/importer-badges-wipseeconnect.php` (liens uniques conservés).
+- Gestion `/badges/` (tableau de bord, `attribuer.php`, `historique.php`, `catalogue.php`, `badge.php`) : `BADGES_GESTION_ROLES` (défaut `groupe:administration` + `groupe:coordinateurs`) + admins ; lien « Badges » dans l'en-tête (`portal_peut_gerer_badges`).
+- Pages publiques sans connexion : `/badges/v/<lien>` (vérification, cible du QR et de LinkedIn), `/badges/r/<lien>` (titulaire : téléchargement + LinkedIn), `/badges/media.php` (images). Badge révoqué → la vérification l'indique, QR et image finale en 404.
+- Stockage : `data/badges/badges.sqlite` (badges, destinataires, attributions) + `images/` (PNG ré-encodés, noms aléatoires), `qr/`, `finaux/` (régénérables).
+- Mail : PHPMailer via `BADGES_SMTP_*` (Gmail notifications@, mot de passe d'application dans `config.php` seulement). Échec → `mail_erreur`, bouton « Renvoyer » dans l'historique.
+- Bibliothèques embarquées dans `lib/vendor/` (pas de Composer dans le conteneur) : chillerlan/php-qrcode 6.0.1, PHPMailer 7.1.1.

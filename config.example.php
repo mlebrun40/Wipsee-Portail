@@ -7,7 +7,7 @@
 // ── Identité & Design System Wipsee ──────────────────────────
 define('APP_NAME',    "Maison de l'Europe des Landes — Wipsee");
 define('APP_SHORT',   'Portail Wipsee');
-define('APP_VERSION', '2.3.1');
+define('APP_VERSION', '2.4.0');
 define('APP_URL',     'https://portail.maison-europe-wipsee.fr');
 define('MAIL_DOMAIN', 'maison-europe-wipsee.fr');
 
@@ -61,6 +61,17 @@ define('DOCS_INTERNES_MODE',  'local');
 define('DOCS_EDITEURS_ROLES', ['groupe:administration']);
 define('DOCS_INTERNES_URL',   '');
 define('DOCS_INTERNES_TOKEN', '');
+
+// ── Badges numériques (/badges/) ──
+// Rôles Keycloak autorisés à gérer le catalogue et attribuer des badges (+ admins du portail)
+define('BADGES_GESTION_ROLES', ['groupe:administration', 'groupe:coordinateurs']);
+// Envoi des badges par mail (compte Google Workspace + mot de passe d'application, jamais dans git)
+define('BADGES_SMTP_HOST', 'smtp.gmail.com');
+define('BADGES_SMTP_PORT', 587);
+define('BADGES_SMTP_USER', 'notifications@maison-europe-wipsee.fr');
+define('BADGES_SMTP_PASS', '');
+define('BADGES_SMTP_FROM', 'notifications@maison-europe-wipsee.fr');
+define('BADGES_REPLY_TO',  'contact@maison-europe-wipsee.fr');
 
 // ── Droits administrateurs du portail (gérer la grille d'applications & le journal) ──
 define('ADMIN_ROLES',  ['admin', 'google-admin', 'portail-admin']);

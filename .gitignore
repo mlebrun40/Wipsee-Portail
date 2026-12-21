@@ -17,3 +17,6 @@ data/deposits/
 data/docs/
 data/docs-medias/
 data/user_prefs.json
+
+# Badges numériques (base SQLite + images)
+data/badges/

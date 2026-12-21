@@ -190,6 +190,19 @@ function portal_user_ai(array $user): array
     return $providers[$prefs['preferred_ai']] ?? $providers['gemini'];
 }
 
+/** Gestion des badges : admins du portail + BADGES_GESTION_ROLES (voir lib/badges.php). */
+function portal_peut_gerer_badges(?array $user): bool
+{
+    if (!$user) {
+        return false;
+    }
+    if (portal_is_admin($user)) {
+        return true;
+    }
+    $roles = defined('BADGES_GESTION_ROLES') ? BADGES_GESTION_ROLES : ['groupe:administration', 'groupe:coordinateurs'];
+    return count(array_intersect($roles, array_merge($user['roles'] ?? [], $user['groups'] ?? []))) > 0;
+}
+
 function portal_require_admin(string $redirect = '/admin/links.php'): array
 {
     $user = portal_require_auth($redirect);
@@ -414,6 +427,7 @@ function portal_render_header(array $user, string $active = 'home'): void
     $secCls   = $active === 'security' ? ' wip-nav__link--active' : '';
     $profCls  = $active === 'profile'  ? ' wip-nav__link--active' : '';
     $docsCls  = $active === 'docs'     ? ' wip-nav__link--active' : '';
+    $badgCls  = $active === 'badges'   ? ' wip-nav__link--active' : '';
 
     echo '<header class="wip-header wp-header">';
     echo '  <div class="wp-header__inner">';
@@ -425,6 +439,9 @@ function portal_render_header(array $user, string $active = 'home'): void
     echo '    <nav class="wip-nav" aria-label="Navigation principale">';
     echo '      <a class="wip-nav__link' . $homeCls . '" href="/">Applications</a>';
     echo '      <a class="wip-nav__link' . $docsCls . '" href="/docs/">Documents</a>';
+    if (portal_peut_gerer_badges($user)) {
+        echo '      <a class="wip-nav__link' . $badgCls . '" href="/badges/">Badges</a>';
+    }
     echo '      <a class="wip-nav__link" href="https://drive.google.com/drive/shared-drives" target="_blank" rel="noopener noreferrer">Google Drive</a>';
     echo '      <a class="wip-nav__link" href="https://mail.google.com/" target="_blank" rel="noopener noreferrer">Gmail</a>';
     if ($isAdmin) {
