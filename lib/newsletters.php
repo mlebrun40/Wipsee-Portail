@@ -604,6 +604,10 @@ function nl_photo_corbeille(string $nom): void
     if ($f) {
         @rename($f, nl_dir('photos/.corbeille') . '/' . $nom);
     }
+    // recadrages (régénérables) : supprimés avec la photo
+    foreach (glob(nl_dir('photos/.derives') . '/' . pathinfo(basename($nom), PATHINFO_FILENAME) . '-*.jpg') ?: [] as $d) {
+        @unlink($d);
+    }
 }
 
 function nl_url_photo(string $nom, bool $telecharger = false): string
