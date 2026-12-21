@@ -7,7 +7,7 @@
 // ── Identité & Design System Wipsee ──────────────────────────
 define('APP_NAME',    "Maison de l'Europe des Landes — Wipsee");
 define('APP_SHORT',   'Portail Wipsee');
-define('APP_VERSION', '2.6.0');
+define('APP_VERSION', '2.7.0');
 define('APP_URL',     'https://portail.maison-europe-wipsee.fr');
 define('MAIL_DOMAIN', 'maison-europe-wipsee.fr');
 
@@ -89,6 +89,10 @@ define('NEWSLETTERS_RAPPEL_JOURS', 3);
 // Génération WIPS'NEWS par l'IA (n8n) : webhook appelé, clé partagée (en-tête X-Wipsee-Cle dans les deux sens)
 define('NEWSLETTERS_GENERATION_WEBHOOK', 'https://automatisations.maison-europe-wipsee.fr/webhook/newsletter-wipsnews');
 define('NEWSLETTERS_GENERATION_CLE', '');             // clé : config.php de prod + identifiant n8n seulement
+
+// API JSON /api/v1/ (v2.7.0, base d'un futur serveur MCP) : clients Keycloak (azp) dont les jetons Bearer sont acceptés.
+// Le client MCP « portail-wipsee-mcp » est à créer dans le royaume wipsee-interne (scopes email + google-workspace-roles).
+define('API_CLIENTS_AUTORISES', ['portail-wipsee', 'portail-wipsee-mcp']);
 
 // ── Droits administrateurs du portail (gérer la grille d'applications & le journal) ──
 define('ADMIN_ROLES',  ['admin', 'google-admin', 'portail-admin']);

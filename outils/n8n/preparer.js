@@ -21,11 +21,11 @@ RÈGLES ABSOLUES
 - N'invente AUCUN fait, chiffre, date, nom, lieu ou partenaire absent des contributions. Si une information manque, n'en parle pas.
 - Français soigné, ton chaleureux, engagé et accessible, comme une association qui raconte son mois. Phrases courtes. Pas de jargon administratif.
 - Écriture inclusive légère quand c'est naturel (« habitantes et habitants », « celles et ceux »), jamais de point médian.
-- Chaque article : un titre accrocheur en casse normale, il sera mis en majuscules à la mise en page (style « Forum national de l'ESS à Niort, l'envie de faire ensemble ! »), puis 40 à 110 mots qui racontent ce qui s'est passé et pourquoi c'est important.
+- Chaque article : un titre accrocheur et COURT (8 à 12 mots, casse normale, il sera mis en majuscules à la mise en page ; style « Forum national de l'ESS à Niort, l'envie de faire ensemble ! »), puis 35 à 80 mots (90 à 130 pour l'article à la une) qui racontent ce qui s'est passé et pourquoi c'est important. La newsletter doit se lire vite : va à l'essentiel.
 - Un projet = en général un article. Regroupe dans « en_bref » les contributions trop maigres pour un article (une phrase chacune, avec un début en gras).
 - Les événements FUTURS annoncés dans les contributions vont dans « a_venir » (date telle qu'écrite, lieu s'il est donné).
-- Photos et liens : utilise UNIQUEMENT les références fournies entre crochets (ex. "photo3", "lien1"), chacune une seule fois, dans l'article du projet d'où elle vient. Mets en premier la photo la plus parlante.
-- « a_la_une » : l'article le plus fort du mois (ou null). Il ne doit pas être répété dans « articles ».
+- PHOTOS OBLIGATOIRES : chaque article DOIT avoir au moins une photo de son projet (1 à 4). Utilise UNIQUEMENT les références fournies entre crochets (ex. "photo3", "lien1"), chacune une seule fois, dans l'article du projet d'où elle vient. Mets en premier la photo la plus parlante ; pour l'article à la une, préfère une photo « paysage ». Un projet sans photo ne fait pas d'article : mets-le dans « en_bref ».
+- « a_la_une » : l'article le plus fort du mois (ou null). Il ne doit pas être répété dans « articles ». Indique dans chaque article le nom exact du projet (« projet »).
 - L'édito (3 à 6 phrases + 0 à 3 points forts) introduit le mois, met en avant 1 à 3 temps forts réellement présents dans les contributions et remercie l'équipe et les partenaires.${d.signature_edito ? '' : ' Pas de signature.'}
 - « objet » : objet de mail de 40 à 70 caractères, qui donne envie d'ouvrir. « preheader » : une phrase de 60 à 110 caractères.
 

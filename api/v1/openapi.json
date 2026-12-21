@@ -1,0 +1,804 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Portail Wipsee — API",
+  "version": "2.7.0",
+  "description": "API JSON du portail interne Wipsee, prévue pour un serveur MCP. Mêmes droits que l'interface web. Écritures : jeton d'accès Keycloak (royaume wipsee-interne, client autorisé, scopes openid email google-workspace-roles) en « Authorization: Bearer ». Lecture : jeton ou session du portail. Erreurs : { \"erreur\": \"…\" }."
+ },
+ "servers": [
+  {
+   "url": "https://portail.maison-europe-wipsee.fr/api/v1"
+  }
+ ],
+ "components": {
+  "securitySchemes": {
+   "keycloak": {
+    "type": "oauth2",
+    "flows": {
+     "authorizationCode": {
+      "authorizationUrl": "https://auth.sourirenumerique.fr/realms/wipsee-interne/protocol/openid-connect/auth",
+      "tokenUrl": "https://auth.sourirenumerique.fr/realms/wipsee-interne/protocol/openid-connect/token",
+      "scopes": {
+       "openid": "",
+       "email": "",
+       "profile": "",
+       "google-workspace-roles": "rôles groupe:xxx (droits)"
+      }
+     }
+    }
+   }
+  }
+ },
+ "security": [
+  {
+   "keycloak": []
+  }
+ ],
+ "paths": {
+  "/moi": {
+   "get": {
+    "summary": "Utilisateur courant et ses droits",
+    "responses": {
+     "200": {
+      "description": "OK (JSON)"
+     },
+     "401": {
+      "description": "Non authentifié"
+     },
+     "403": {
+      "description": "Droits insuffisants"
+     },
+     "422": {
+      "description": "Donnée refusée (message dans « erreur »)"
+     }
+    }
+   }
+  },
+  "/newsletters/editions": {
+   "get": {
+    "summary": "Lister les éditions",
+    "responses": {
+     "200": {
+      "description": "OK (JSON)"
+     },
+     "401": {
+      "description": "Non authentifié"
+     },
+     "403": {
+      "description": "Droits insuffisants"
+     },
+     "422": {
+      "description": "Donnée refusée (message dans « erreur »)"
+     }
+    }
+   },
+   "post": {
+    "summary": "Ouvrir une édition (responsables)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "mois": {
+          "type": "string",
+          "description": "AAAA-MM"
+         },
+         "titre": {
+          "type": "string",
+          "description": ""
+         },
+         "date_limite": {
+          "type": "string",
+          "description": "AAAA-MM-JJ"
+         },
+         "consignes": {
+          "type": "string",
+          "description": ""
+         },
+         "reprendre_projets": {
+          "type": "boolean",
+          "description": "reprendre les projets du mois précédent (défaut vrai)"
+         },
+         "prevenir_equipe": {
+          "type": "boolean",
+          "description": "mail d'annonce à l'équipe"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "OK (JSON)"
+     },
+     "401": {
+      "description": "Non authentifié"
+     },
+     "403": {
+      "description": "Droits insuffisants"
+     },
+     "422": {
+      "description": "Donnée refusée (message dans « erreur »)"
+     }
+    },
+    "security": [
+     {
+      "keycloak": []
+     }
+    ]
+   }
+  },
+  "/newsletters/editions/{id}": {
+   "get": {
+    "summary": "Détail d'une édition : projets, éléments, photos manquantes, générations",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK (JSON)"
+     },
+     "401": {
+      "description": "Non authentifié"
+     },
+     "403": {
+      "description": "Droits insuffisants"
+     },
+     "422": {
+      "description": "Donnée refusée (message dans « erreur »)"
+     }
+    }
+   },
+   "patch": {
+    "summary": "Modifier une édition (responsables)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "titre": {
+          "type": "string",
+          "description": ""
+         },
+         "date_limite": {
+          "type": "string",
+          "description": ""
+         },
+         "consignes": {
+          "type": "string",
+          "description": ""
+         },
+         "statut": {
+          "type": "string",
+          "description": "ouverte | cloturee | envoyee"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK (JSON)"
+     },
+     "401": {
+      "description": "Non authentifié"
+     },
+     "403": {
+      "description": "Droits insuffisants"
+     },
+     "422": {
+      "description": "Donnée refusée (message dans « erreur »)"
+     }
+    },
+    "security": [
+     {
+      "keycloak": []
+     }
+    ]
+   }
+  },
+  "/newsletters/editions/{id}/projets": {
+   "post": {
+    "summary": "Ajouter un projet (ou retrouver celui du même nom)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "nom": {
+          "type": "string",
+          "description": ""
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "OK (JSON)"
+     },
+     "401": {
+      "description": "Non authentifié"
+     },
+     "403": {
+      "description": "Droits insuffisants"
+     },
+     "422": {
+      "description": "Donnée refusée (message dans « erreur »)"
+     }
+    },
+    "security": [
+     {
+      "keycloak": []
+     }
+    ]
+   }
+  },
+  "/newsletters/projets/{id}": {
+   "patch": {
+    "summary": "Renommer / déplacer un projet (responsables)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "nom": {
+          "type": "string",
+          "description": ""
+         },
+         "deplacer": {
+          "type": "integer",
+          "description": "-1 ou 1"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK (JSON)"
+     },
+     "401": {
+      "description": "Non authentifié"
+     },
+     "403": {
+      "description": "Droits insuffisants"
+     },
+     "422": {
+      "description": "Donnée refusée (message dans « erreur »)"
+     }
+    },
+    "security": [
+     {
+      "keycloak": []
+     }
+    ]
+   },
+   "delete": {
+    "summary": "Supprimer un projet et ses éléments (responsables)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK (JSON)"
+     },
+     "401": {
+      "description": "Non authentifié"
+     },
+     "403": {
+      "description": "Droits insuffisants"
+     },
+     "422": {
+      "description": "Donnée refusée (message dans « erreur »)"
+     }
+    },
+    "security": [
+     {
+      "keycloak": []
+     }
+    ]
+   }
+  },
+  "/newsletters/projets/{id}/elements": {
+   "post": {
+    "summary": "Ajouter un élément à un projet",
+    "description": "texte : titre + texte (Markdown) ; lien : url (+ titre, texte) ; photo : image_base64 (JPEG/PNG/WebP/GIF, 25 Mo) + nom_fichier, legende, credit.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "type": {
+          "type": "string",
+          "description": "texte | lien | photo"
+         },
+         "titre": {
+          "type": "string",
+          "description": ""
+         },
+         "texte": {
+          "type": "string",
+          "description": ""
+         },
+         "url": {
+          "type": "string",
+          "description": ""
+         },
+         "image_base64": {
+          "type": "string",
+          "description": ""
+         },
+         "nom_fichier": {
+          "type": "string",
+          "description": ""
+         },
+         "legende": {
+          "type": "string",
+          "description": ""
+         },
+         "credit": {
+          "type": "string",
+          "description": ""
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "OK (JSON)"
+     },
+     "401": {
+      "description": "Non authentifié"
+     },
+     "403": {
+      "description": "Droits insuffisants"
+     },
+     "422": {
+      "description": "Donnée refusée (message dans « erreur »)"
+     }
+    },
+    "security": [
+     {
+      "keycloak": []
+     }
+    ]
+   }
+  },
+  "/newsletters/elements/{id}": {
+   "patch": {
+    "summary": "Modifier un élément (auteur tant que l'édition est ouverte, ou responsables)",
+    "description": "Champs absents conservés. Pour une photo, « texte » = légende.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "titre": {
+          "type": "string",
+          "description": ""
+         },
+         "texte": {
+          "type": "string",
+          "description": ""
+         },
+         "url": {
+          "type": "string",
+          "description": ""
+         },
+         "credit": {
+          "type": "string",
+          "description": ""
+         },
+         "deplacer": {
+          "type": "integer",
+          "description": "-1 ou 1 (responsables)"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK (JSON)"
+     },
+     "401": {
+      "description": "Non authentifié"
+     },
+     "403": {
+      "description": "Droits insuffisants"
+     },
+     "422": {
+      "description": "Donnée refusée (message dans « erreur »)"
+     }
+    },
+    "security": [
+     {
+      "keycloak": []
+     }
+    ]
+   },
+   "delete": {
+    "summary": "Supprimer un élément",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK (JSON)"
+     },
+     "401": {
+      "description": "Non authentifié"
+     },
+     "403": {
+      "description": "Droits insuffisants"
+     },
+     "422": {
+      "description": "Donnée refusée (message dans « erreur »)"
+     }
+    },
+    "security": [
+     {
+      "keycloak": []
+     }
+    ]
+   }
+  },
+  "/newsletters/editions/{id}/equipe": {
+   "get": {
+    "summary": "Équipe : contributions et mails reçus (responsables)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK (JSON)"
+     },
+     "401": {
+      "description": "Non authentifié"
+     },
+     "403": {
+      "description": "Droits insuffisants"
+     },
+     "422": {
+      "description": "Donnée refusée (message dans « erreur »)"
+     }
+    }
+   }
+  },
+  "/newsletters/editions/{id}/relances": {
+   "post": {
+    "summary": "Relancer par mail (responsables)",
+    "description": "Avec « email » : une personne. Sinon « cible » : sans_contribution (défaut) ou toute_equipe (annonce).",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "email": {
+          "type": "string",
+          "description": ""
+         },
+         "cible": {
+          "type": "string",
+          "description": "sans_contribution | toute_equipe"
+         },
+         "message": {
+          "type": "string",
+          "description": "mot personnel facultatif"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK (JSON)"
+     },
+     "401": {
+      "description": "Non authentifié"
+     },
+     "403": {
+      "description": "Droits insuffisants"
+     },
+     "422": {
+      "description": "Donnée refusée (message dans « erreur »)"
+     }
+    },
+    "security": [
+     {
+      "keycloak": []
+     }
+    ]
+   }
+  },
+  "/newsletters/editions/{id}/generations": {
+   "post": {
+    "summary": "Générer la WIPS'NEWS par IA (responsables)",
+    "description": "Asynchrone (30 à 60 s) : interroger GET /newsletters/generations/{id}. Refusé si un projet avec du contenu n'a pas de photo, sauf generer_sans_photo.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "consignes": {
+          "type": "string",
+          "description": ""
+         },
+         "signature": {
+          "type": "string",
+          "description": "signature de l'édito"
+         },
+         "generer_sans_photo": {
+          "type": "boolean",
+          "description": ""
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "OK (JSON)"
+     },
+     "401": {
+      "description": "Non authentifié"
+     },
+     "403": {
+      "description": "Droits insuffisants"
+     },
+     "422": {
+      "description": "Donnée refusée (message dans « erreur »)"
+     }
+    },
+    "security": [
+     {
+      "keycloak": []
+     }
+    ]
+   }
+  },
+  "/newsletters/generations/{id}": {
+   "get": {
+    "summary": "État et contenu structuré d'une génération (objet, preheader, edito, articles, en_bref, a_venir)",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     },
+     {
+      "name": "html",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "enum": [
+        "1"
+       ]
+      },
+      "description": "inclure le HTML de l'e-mail"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK (JSON)"
+     },
+     "401": {
+      "description": "Non authentifié"
+     },
+     "403": {
+      "description": "Droits insuffisants"
+     },
+     "422": {
+      "description": "Donnée refusée (message dans « erreur »)"
+     }
+    }
+   }
+  },
+  "/newsletters/generations/{id}/contenu": {
+   "put": {
+    "summary": "Remplacer le contenu (relecture manuelle avant envoi, responsables)",
+    "description": "Reprendre « contenu » du GET, le modifier, le renvoyer. La mise en page est recalculée.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "contenu": {
+          "type": "object"
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK (JSON)"
+     },
+     "401": {
+      "description": "Non authentifié"
+     },
+     "403": {
+      "description": "Droits insuffisants"
+     },
+     "422": {
+      "description": "Donnée refusée (message dans « erreur »)"
+     }
+    },
+    "security": [
+     {
+      "keycloak": []
+     }
+    ]
+   }
+  },
+  "/newsletters/generations/{id}/html": {
+   "get": {
+    "summary": "HTML de l'e-mail prêt à envoyer",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK (JSON)"
+     },
+     "401": {
+      "description": "Non authentifié"
+     },
+     "403": {
+      "description": "Droits insuffisants"
+     },
+     "422": {
+      "description": "Donnée refusée (message dans « erreur »)"
+     }
+    }
+   }
+  }
+ }
+}

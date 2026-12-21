@@ -174,6 +174,13 @@ SQL);
     if (!in_array('rappel_envoye_le', $cols, true)) {
         $pdo->exec('ALTER TABLE editions ADD COLUMN rappel_envoye_le TEXT');
     }
+    $colsG = array_column($pdo->query('PRAGMA table_info(generations)')->fetchAll(), 'name');
+    foreach (['contenu' => "TEXT NOT NULL DEFAULT ''", 'contenu_ia' => "TEXT NOT NULL DEFAULT ''", 'refs' => "TEXT NOT NULL DEFAULT ''",
+              'modifie_le' => 'TEXT', 'modifie_par' => "TEXT NOT NULL DEFAULT ''"] as $col => $type) {
+        if (!in_array($col, $colsG, true)) {
+            $pdo->exec("ALTER TABLE generations ADD COLUMN $col $type");
+        }
+    }
     return $pdo;
 }
 
@@ -491,7 +498,8 @@ function nl_ajouter_photos(int $projetId, array $files, string $legende, string 
 /** Contrôle, oriente (EXIF), réduit à NL_PHOTO_COTE et ré-encode en JPEG (ou PNG si transparence). */
 function nl_photo_enregistrer(array $f): string
 {
-    if (($f['error'] ?? 1) !== UPLOAD_ERR_OK || !is_uploaded_file($f['tmp_name'] ?? '')) {
+    // « _interne » : fichier temporaire créé par le portail lui-même (API), jamais présent dans $_FILES
+    if (($f['error'] ?? 1) !== UPLOAD_ERR_OK || (empty($f['_interne']) && !is_uploaded_file($f['tmp_name'] ?? ''))) {
         throw new RuntimeException('Une photo n’a pas pu être reçue' . (($f['error'] ?? 0) === UPLOAD_ERR_INI_SIZE ? ' (trop lourde)' : '') . '.');
     }
     if ((int) $f['size'] > NL_PHOTO_MAX) {
@@ -655,3 +663,4 @@ function nl_toast(string $flash): void
 }
 
 require_once __DIR__ . '/newsletters-equipe.php';
+require_once __DIR__ . '/newsletters-rendu.php';

@@ -370,22 +370,11 @@ function nl_rappels_du_jour(?string $aujourdhui = null): array
     return $log;
 }
 
-// ── Photos publiques signées (pour la newsletter générée) ────
+// ── Clé partagée avec n8n (signature des photos publiques, retour de génération) ──
 
 function nl_cle_generation(): string
 {
     return defined('NEWSLETTERS_GENERATION_CLE') ? (string) NEWSLETTERS_GENERATION_CLE : '';
-}
-
-function nl_signature_photo(string $nom): string
-{
-    return substr(hash_hmac('sha256', 'photo:' . $nom, nl_cle_generation()), 0, 32);
-}
-
-/** URL publique (sans connexion) d'une photo, pour l'insérer dans la newsletter envoyée. */
-function nl_url_photo_publique(string $nom): string
-{
-    return rtrim(APP_URL, '/') . '/newsletters/media.php?f=' . rawurlencode($nom) . '&s=' . nl_signature_photo($nom);
 }
 
 // ── Génération WIPS'NEWS (IA, via n8n) ───────────────────────
@@ -397,7 +386,7 @@ function nl_generation_configuree(): bool
 
 function nl_generations(int $editionId, int $max = 5): array
 {
-    $q = nl_db()->prepare('SELECT id, edition_id, statut, consignes, signature, demande_le, demande_par, termine_le, objet, modele, erreur FROM generations WHERE edition_id = ? ORDER BY id DESC LIMIT ' . $max);
+    $q = nl_db()->prepare('SELECT id, edition_id, statut, consignes, signature, demande_le, demande_par, termine_le, modifie_le, modifie_par, objet, modele, erreur FROM generations WHERE edition_id = ? ORDER BY id DESC LIMIT ' . $max);
     $q->execute([$editionId]);
     return array_map('nl_generation_statut_reel', $q->fetchAll());
 }
@@ -420,12 +409,14 @@ function nl_generation_statut_reel(array $g): array
     return $g;
 }
 
-/** Contenu de l'édition tel qu'envoyé à l'IA (photos en URL publiques signées). */
+/**
+ * Contenu de l'édition tel qu'envoyé à l'IA, et table des références (photoN → fichier, lienN → lien).
+ * @return array{0:array,1:array}
+ */
 function nl_contenu_pour_generation(array $edition): array
 {
     $projets = [];
-    $nPhoto = 0;
-    $nLien = 0;
+    $refs = ['photos' => [], 'liens' => []];
     foreach (nl_projets((int) $edition['id']) as $p) {
         if (!$p['elements']) {
             continue;
@@ -434,11 +425,15 @@ function nl_contenu_pour_generation(array $edition): array
         foreach ($p['elements'] as $x) {
             $base = ['type' => $x['type'], 'auteur' => $x['auteur_nom'] ?: $x['auteur']];
             if ($x['type'] === 'photo') {
+                $ref = 'photo' . (count($refs['photos']) + 1);
+                $refs['photos'][$ref] = $x['fichier'];
                 $dim = @getimagesize((string) nl_photo_chemin($x['fichier'])) ?: [0, 0];
-                $base += ['ref' => 'photo' . ++$nPhoto, 'url' => nl_url_photo_publique($x['fichier']), 'legende' => $x['texte'], 'credit' => $x['credit'],
-                          'largeur' => (int) $dim[0], 'hauteur' => (int) $dim[1]];
+                $base += ['ref' => $ref, 'legende' => $x['texte'], 'credit' => $x['credit'],
+                          'orientation' => $dim[0] >= $dim[1] * 1.15 ? 'paysage' : ($dim[1] >= $dim[0] * 1.15 ? 'portrait' : 'carrée')];
             } elseif ($x['type'] === 'lien') {
-                $base += ['ref' => 'lien' . ++$nLien, 'url' => $x['url'], 'titre' => $x['titre'], 'description' => $x['texte']];
+                $ref = 'lien' . (count($refs['liens']) + 1);
+                $refs['liens'][$ref] = ['url' => $x['url'], 'titre' => $x['titre']];
+                $base += ['ref' => $ref, 'url' => $x['url'], 'titre' => $x['titre'], 'description' => $x['texte']];
             } else {
                 $base += ['titre' => $x['titre'], 'texte' => $x['texte']];
             }
@@ -446,18 +441,35 @@ function nl_contenu_pour_generation(array $edition): array
         }
         $projets[] = ['nom' => $p['nom'], 'elements' => $el];
     }
-    return $projets;
+    return [$projets, $refs];
+}
+
+/** Projets qui ont du contenu mais aucune photo (la photo est obligatoire pour la WIPS'NEWS). */
+function nl_projets_sans_photo(int $editionId): array
+{
+    $r = [];
+    foreach (nl_projets($editionId) as $p) {
+        if ($p['elements'] && !array_filter($p['elements'], fn ($x) => $x['type'] === 'photo')) {
+            $r[] = $p['nom'];
+        }
+    }
+    return $r;
 }
 
 /** Lance une génération : crée la ligne, appelle n8n. Renvoie l'id de génération. */
-function nl_lancer_generation(array $edition, string $consignes, string $signature, array $user): int
+function nl_lancer_generation(array $edition, string $consignes, string $signature, array $user, bool $sansPhotoOk = false): int
 {
     if (!nl_generation_configuree()) {
         throw new RuntimeException('La génération n’est pas encore configurée (NEWSLETTERS_GENERATION_* dans config.php).');
     }
-    $projets = nl_contenu_pour_generation($edition);
+    [$projets, $refs] = nl_contenu_pour_generation($edition);
     if (!$projets) {
         throw new RuntimeException('Rien à mettre en page : aucune contribution dans cette édition.');
+    }
+    $sansPhoto = nl_projets_sans_photo((int) $edition['id']);
+    if ($sansPhoto && !$sansPhotoOk) {
+        throw new RuntimeException('Une photo est obligatoire par projet. Il en manque pour : ' . implode(', ', $sansPhoto)
+            . '. Ajoutez-en (ou relancez les auteurs), ou cochez « Générer quand même ».');
     }
     foreach (nl_generations((int) $edition['id'], 1) as $g) {
         if ($g['statut'] === 'en_cours') {
@@ -466,8 +478,9 @@ function nl_lancer_generation(array $edition, string $consignes, string $signatu
     }
     $jeton = bin2hex(random_bytes(16));
     $db = nl_db();
-    $db->prepare('INSERT INTO generations (edition_id, jeton, consignes, signature, demande_le, demande_par) VALUES (?, ?, ?, ?, ?, ?)')
-       ->execute([(int) $edition['id'], $jeton, mb_substr(trim($consignes), 0, 3000), mb_substr(trim($signature), 0, 120), nl_maintenant(), (string) ($user['email'] ?? '')]);
+    $db->prepare('INSERT INTO generations (edition_id, jeton, consignes, signature, demande_le, demande_par, refs) VALUES (?, ?, ?, ?, ?, ?, ?)')
+       ->execute([(int) $edition['id'], $jeton, mb_substr(trim($consignes), 0, 3000), mb_substr(trim($signature), 0, 120), nl_maintenant(), (string) ($user['email'] ?? ''),
+                  json_encode($refs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
     $gid = (int) $db->lastInsertId();
     $charge = [
         'generation_id' => $gid,
@@ -484,7 +497,6 @@ function nl_lancer_generation(array $edition, string $consignes, string $signatu
         'consignes_ia'  => trim($consignes),
         'signature_edito' => trim($signature),
         'demande_par'   => nl_nom($user),
-        'logo'          => APP_LOGO_HORIZONTAL,
         'projets'       => $projets,
     ];
     try {
@@ -498,7 +510,11 @@ function nl_lancer_generation(array $edition, string $consignes, string $signatu
     return $gid;
 }
 
-/** Réception du résultat envoyé par n8n. Lève une exception si la demande est invalide. */
+/**
+ * Réception du résultat envoyé par n8n : {generation_id, jeton, statut: prete|erreur, contenu: {...}, modele, erreur}.
+ * Le contenu de l'IA est normalisé (références → fichiers, photo obligatoire par article) puis stocké ;
+ * le HTML est produit par le portail (lib/newsletters-rendu.php). Lève une exception si la demande est invalide.
+ */
 function nl_recevoir_generation(array $r): void
 {
     $g = nl_generation((int) ($r['generation_id'] ?? 0));
@@ -510,14 +526,27 @@ function nl_recevoir_generation(array $r): void
     if ($q->fetchColumn() !== 'en_cours') {
         throw new InvalidArgumentException('génération déjà terminée');
     }
-    $ok = ($r['statut'] ?? '') === 'prete' && trim((string) ($r['html'] ?? '')) !== '';
-    nl_db()->prepare('UPDATE generations SET statut = ?, objet = ?, html = ?, texte = ?, modele = ?, erreur = ?, termine_le = ? WHERE id = ?')->execute([
-        $ok ? 'prete' : 'erreur',
-        mb_substr((string) ($r['objet'] ?? ''), 0, 300),
-        $ok ? mb_substr((string) $r['html'], 0, 2_000_000) : '',
-        $ok ? mb_substr((string) ($r['texte'] ?? ''), 0, 500_000) : '',
+    $erreur = null;
+    $contenu = null;
+    if (($r['statut'] ?? '') !== 'prete') {
+        $erreur = mb_substr((string) ($r['erreur'] ?? 'réponse vide'), 0, 1000);
+    } elseif (!is_array($r['contenu'] ?? null)) {
+        $erreur = 'Réponse de l’IA sans contenu structuré.';
+    } else {
+        $contenu = nl_normaliser_contenu($r['contenu'], nl_photos_edition((int) $g['edition_id']), json_decode((string) $g['refs'], true) ?: []);
+        $contenu['edito']['signature'] = $g['signature'];
+        if (!$contenu['articles']) {
+            $erreur = 'L’IA n’a produit aucun article.';
+        }
+    }
+    $json = $contenu ? json_encode($contenu, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : '';
+    nl_db()->prepare('UPDATE generations SET statut = ?, objet = ?, contenu = ?, contenu_ia = ?, modele = ?, erreur = ?, termine_le = ? WHERE id = ?')->execute([
+        $erreur === null ? 'prete' : 'erreur',
+        $contenu['objet'] ?? '',
+        $json,
+        $json,
         mb_substr((string) ($r['modele'] ?? ''), 0, 120),
-        $ok ? null : mb_substr((string) ($r['erreur'] ?? 'réponse vide'), 0, 1000),
+        $erreur,
         nl_maintenant(),
         $g['id'],
     ]);

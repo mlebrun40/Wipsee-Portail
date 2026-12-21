@@ -1,0 +1,8 @@
+Options -Indexes
+RewriteEngine On
+# Le jeton Bearer doit parvenir à PHP
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+# Toutes les routes → index.php (routeur)
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.php [L,QSA]

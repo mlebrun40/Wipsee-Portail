@@ -1269,3 +1269,37 @@ body {
 @media (max-width: 700px) {
   .wp-nl-equipe__relance td { display: block; }
 }
+
+/* ── Newsletters v2.7.0 : éditeur de la WIPS'NEWS ── */
+.wp-nl-editeur { display: grid; gap: var(--space-5); align-items: start; }
+@media (min-width: 1180px) {
+  .wp-nl-editeur-page { max-width: 1400px; }
+  .wp-nl-editeur { grid-template-columns: minmax(0, 1fr) 460px; }
+  .wp-nl-editeur__apercu { position: sticky; top: 16px; }
+  .wp-nl-editeur__apercu .wp-nl-gen-cadre { height: calc(100vh - 80px); min-height: 0; }
+}
+.wp-nl-editeur__form { display: grid; gap: var(--space-4); }
+.wp-nl-editeur__barre { display: flex; gap: var(--space-3); position: sticky; top: 0; z-index: 5; background: var(--surface, #fff); padding: var(--space-2) 0; }
+.wp-nl-editeur__barre--bas { position: static; }
+.wp-nl-bloc { border: 1px solid var(--border); margin: 0; display: grid; gap: var(--space-3); }
+.wp-nl-bloc legend { font-weight: 700; font-size: 1.05rem; padding: 0 6px; color: var(--petrole, #4F7E7D); }
+.wp-nl-bloc--alerte { border-color: var(--ocre, #D7AA31); box-shadow: 0 0 0 2px rgba(215,170,49,.25); }
+.wp-nl-bloc--nouveau { border-style: dashed; }
+.wp-nl-bloc__alerte { margin: 0; font-weight: 600; }
+.wp-nl-bloc__ligne { display: grid; grid-template-columns: 1fr 90px; gap: var(--space-3); }
+.wp-nl-bloc__options { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.wp-nl-choix-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.wp-nl-choix-photo { position: relative; display: block; border: 2px solid transparent; border-radius: 10px; overflow: hidden; cursor: pointer; background: #F3F5F4; }
+.wp-nl-choix-photo input { position: absolute; top: 6px; left: 6px; width: 18px; height: 18px; accent-color: var(--petrole, #4F7E7D); }
+.wp-nl-choix-photo img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.wp-nl-choix-photo span { display: block; font-size: .72rem; padding: 3px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-muted, #52615F); }
+.wp-nl-choix-photo.is-coche { border-color: var(--petrole, #4F7E7D); }
+.wp-nl-choix-photo.is-autre { opacity: .55; }
+.wp-nl-choix-photo.is-autre:hover { opacity: 1; }
+.wp-nl-venir { display: grid; grid-template-columns: 160px 1fr 180px; gap: 8px; padding-bottom: var(--space-3); border-bottom: 1px dashed var(--border); }
+.wp-nl-venir textarea { grid-column: 1 / -1; }
+.wp-nl-retablir { margin-top: var(--space-4); }
+@media (max-width: 700px) {
+  .wp-nl-venir { grid-template-columns: 1fr; }
+  .wp-nl-bloc__ligne { grid-template-columns: 1fr 70px; }
+}

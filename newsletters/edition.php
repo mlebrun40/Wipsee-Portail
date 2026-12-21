@@ -139,7 +139,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             case 'generer':
                 if (!$gerer) throw new RuntimeException('Action réservée aux responsables des newsletters (Administration).');
                 $ancre = '#generation';
-                nl_lancer_generation($edition, (string) ($_POST['consignes_ia'] ?? ''), (string) ($_POST['signature'] ?? ''), $user);
+                nl_lancer_generation($edition, (string) ($_POST['consignes_ia'] ?? ''), (string) ($_POST['signature'] ?? ''), $user, !empty($_POST['sans_photo_ok']));
                 nl_flash('Génération lancée : la WIPS’NEWS sera prête dans une à trois minutes.');
                 break;
             case 'edition_supprimer':
@@ -191,6 +191,7 @@ if ($gerer) {
     }
     $enCours = $generations && $generations[0]['statut'] === 'en_cours' ? (int) $generations[0]['id'] : 0;
 }
+$projetsSansPhoto = nl_projets_sans_photo($id);
 $prete = null;
 foreach (nl_generations($id) as $g) {
     if ($g['statut'] === 'prete') { $prete = $g; break; }
@@ -355,7 +356,7 @@ portal_render_head(nl_edition_titre($edition));
     <div class="wp-nl-generation__tete">
       <div>
         <h2 class="wp-nl-generation__titre">Générer la WIPS’NEWS</h2>
-        <p class="wp-badges-sous">L’IA rédige l’édito, les articles, « En bref » et « À venir » à partir des contributions, puis met le tout en page au modèle WIPS’NEWS. Le résultat est une proposition à relire.</p>
+        <p class="wp-badges-sous">L’IA rédige l’édito, les articles, « En bref » et « À venir » à partir des contributions ; le portail met le tout en page au modèle WIPS’NEWS (une photo par article au moins). Vous pourrez ensuite tout modifier à la main avant l’envoi.</p>
       </div>
     </div>
     <?php if (!nl_generation_configuree()): ?>
@@ -369,6 +370,12 @@ portal_render_head(nl_edition_titre($edition));
         <div class="wip-field"><label class="wip-field__label" for="g-signature">Signature de l’édito <span class="wp-nl-facultatif">(facultatif)</span></label>
           <input class="wip-input" id="g-signature" name="signature" maxlength="120" value="<?= $e($derniereSignature) ?>" placeholder="Ex. : Séverine Gallais"></div>
       </div>
+      <?php if ($projetsSansPhoto): ?>
+      <div class="wip-alert wip-alert--avertissement"><div class="wip-alert__body"><p class="wip-alert__text">
+        Une photo est obligatoire par projet. Il en manque pour : <strong><?= $e(implode(', ', $projetsSansPhoto)) ?></strong>. Ajoutez-en ou relancez les auteurs.
+      </p>
+      <label class="wip-checkbox wp-badges-case"><input type="checkbox" name="sans_photo_ok" value="1"> Générer quand même (ces projets iront dans « En bref »)</label></div></div>
+      <?php endif; ?>
       <div class="wp-nl-form__boutons">
         <button class="wip-btn wip-btn--primary" type="submit" <?= $nbElements && !$enCours ? '' : 'disabled' ?>><?= $enCours ? 'Génération en cours…' : 'Générer la WIPS’NEWS' ?></button>
         <?php if (!$nbElements): ?><span class="wp-badges-sous">Il faut au moins une contribution.</span><?php endif; ?>
@@ -383,7 +390,7 @@ portal_render_head(nl_edition_titre($edition));
         <?php elseif ($g['statut'] === 'en_cours'): ?><span class="wip-badge wip-badge--avertissement" data-en-cours="<?= (int) $g['id'] ?>">en cours…</span>
         <?php else: ?><span class="wip-badge wip-badge--danger">échec</span><?php endif; ?>
         <span><?= $e(nl_date_fr($g['demande_le'], true)) ?> · <?= $e($g['demande_par']) ?></span>
-        <?php if ($g['statut'] === 'prete'): ?><a class="wp-nl-lien-btn" href="/newsletters/generation.php?id=<?= (int) $g['id'] ?>">Voir</a><?php endif; ?>
+        <?php if ($g['statut'] === 'prete'): ?><?php if ($g['modifie_le']): ?><span class="wp-badges-sous">modifiée à la main</span><?php endif; ?><a class="wp-nl-lien-btn" href="/newsletters/generation.php?id=<?= (int) $g['id'] ?>">Voir</a><a class="wp-nl-lien-btn" href="/newsletters/generation.php?id=<?= (int) $g['id'] ?>&amp;modifier=1">Modifier</a><?php endif; ?>
         <?php if ($g['statut'] === 'erreur' && $g['erreur']): ?><span class="wp-badges-sous wp-badges-danger"><?= $e($g['erreur']) ?></span><?php endif; ?>
       </li>
       <?php endforeach; ?>
@@ -405,6 +412,7 @@ portal_render_head(nl_edition_titre($edition));
     <header class="wp-nl-projet__tete">
       <h2 class="wp-nl-projet__nom"><?= $e($p['nom']) ?></h2>
       <span class="wp-badges-sous"><?= count($p['elements']) ?: 'Aucune' ?> contribution<?= count($p['elements']) > 1 ? 's' : '' ?></span>
+      <?php if (in_array($p['nom'], $projetsSansPhoto, true)): ?><span class="wip-badge wip-badge--avertissement" title="Une photo au moins est obligatoire pour la newsletter">Photo manquante</span><?php endif; ?>
       <?php if ($gerer && $edition['statut'] !== 'envoyee'): ?>
       <div class="wp-nl-projet__gestion">
         <form method="post"><?= nl_champs($csrf, $id, 'projet_monter', ['projet' => $pid]) ?><button class="wp-nl-icone" title="Monter le projet" aria-label="Monter le projet" <?= $i === 0 ? 'disabled' : '' ?>>↑</button></form>

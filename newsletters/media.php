@@ -1,12 +1,17 @@
 <?php
-// Photos des newsletters. ?f=<nom>[&dl=1]
+// Photos des newsletters. ?f=<nom>[&v=l|c (recadrage 16:10 ou carré)][&dl=1]
 //  - personnes connectées : toutes les photos ;
 //  - sans connexion : seulement avec une signature valide (&s=…), utilisée dans la newsletter générée/envoyée.
 require_once dirname(__DIR__) . '/lib/newsletters.php';
 
 $nom = (string) ($_GET['f'] ?? '');
 $sig = (string) ($_GET['s'] ?? '');
-$public = $sig !== '' && nl_cle_generation() !== '' && hash_equals(nl_signature_photo($nom), $sig);
+$format = (string) ($_GET['v'] ?? '');
+if ($format !== '' && !isset(NL_DERIVES[$format])) {
+    http_response_code(404);
+    exit;
+}
+$public = $sig !== '' && nl_cle_generation() !== '' && hash_equals(nl_signature_photo($nom, $format), $sig);
 if (!$public) {
     portal_start_session();
     if (!portal_user()) {
@@ -16,7 +21,7 @@ if (!$public) {
     session_write_close();
 }
 
-$f = nl_photo_chemin($nom);
+$f = $format !== '' ? nl_photo_derivee($nom, $format) : nl_photo_chemin($nom);
 if (!$f) {
     http_response_code(404);
     exit;
