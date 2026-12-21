@@ -1,7 +1,7 @@
 <?php
 // ============================================================
 //  Portail interne — Maison de l'Europe des Landes Wipsee (v2.1.0)
-//  SSO Keycloak (wipsee-interne) + Google Workspace + Recherche centrale & IA
+//  SSO Keycloak (wipsee-interne) + Google Workspace + Recherche centrale
 // ============================================================
 
 require_once __DIR__ . '/lib/portal.php';
@@ -34,7 +34,6 @@ if ($isLoggedIn) {
     }
     $categories = array_keys($linksByCategory);
     $isAdmin    = portal_is_admin($user);
-    $userAi     = portal_user_ai($user);
 
     // Recherche unifiée (documents internes + Google Drive) — voir /api/search.php
     $searchCfg = [
@@ -124,15 +123,8 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
         </div>
       </div>
 
-      <!-- Actions rapides à droite : Étoile IA préférée + Admin -->
+      <!-- Actions rapides à droite : Admin -->
       <div style="display:flex;flex-direction:column;gap:10px;align-items:flex-end;">
-        <a href="<?= htmlspecialchars($userAi['url']) ?>" target="_blank" rel="noopener noreferrer" class="wp-ai-hero-fab" title="Lancer votre IA préférée : <?= htmlspecialchars($userAi['name']) ?>">
-          <span class="wp-ai-hero-fab__star"><?= portal_icon('star', 18) ?></span>
-          <span>
-            <span style="display:block;font-size:11px;font-weight:600;color:var(--ink-muted);line-height:1.1;">Mon IA préférée</span>
-            <span>Lancer <?= htmlspecialchars($userAi['name']) ?></span>
-          </span>
-        </a>
         <?php if ($isAdmin): ?>
         <a href="/equipe/admin/links.php#ajouter" class="wip-btn wip-btn--primary wip-btn--sm">+ Ajouter une application</a>
         <?php endif; ?>
@@ -140,16 +132,16 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
     </div>
   </section>
 
-  <!-- Barre de recherche centrale avec auto-suggestion + boutons Google / IA préférée -->
+  <!-- Barre de recherche centrale avec auto-suggestion (applications, documents) + Google -->
   <section class="wp-search-center" aria-label="Recherche centrale">
     <div class="wp-search-bar">
       <span class="wp-search-bar__icon"><?= portal_icon('search', 19) ?></span>
-      <label class="wip-sr-only" for="app-search">Rechercher une application, sur Google ou avec votre IA préférée</label>
+      <label class="wip-sr-only" for="app-search">Rechercher une application, un document ou sur Google</label>
       <input
         id="app-search"
         type="search"
         class="wp-search-bar__input"
-        placeholder="Rechercher une application<?= $searchDocs ? ', un document' : '' ?>, poser une question à <?= htmlspecialchars($userAi['name']) ?> ou chercher sur Google…"
+        placeholder="Rechercher une application<?= $searchDocs ? ', un document' : '' ?> ou chercher sur Google…"
         autocomplete="off"
         role="combobox"
         aria-expanded="false"
@@ -162,16 +154,13 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
       <div id="suggest-box" class="wp-suggest-box" hidden>
         <ul id="suggest-list" class="wp-suggest-list" role="listbox"></ul>
         <div id="suggest-empty" class="wp-suggest-empty" hidden>
-          Aucune application interne ne correspond<?= $searchDocs ? '.' : ' — lancez votre recherche sur le web ou avec ' . htmlspecialchars($userAi['name']) . ' :' ?>
+          Aucune application interne ne correspond<?= $searchDocs ? '.' : ' — lancez votre recherche sur le web :' ?>
         </div>
         <!-- Résultats documents (base interne + Google Drive), remplis par /api/search -->
         <div id="doc-results" class="wp-doc-results" aria-live="polite" hidden></div>
         <div class="wp-suggest-foot">
           <button type="button" class="wip-btn wip-btn--secondary wip-btn--sm" data-ext-search="google">
             <?= portal_icon('search', 14) ?> Rechercher avec Google
-          </button>
-          <button type="button" class="wip-btn wip-btn--primary wip-btn--sm" data-ext-search="ai">
-            <?= portal_icon('star', 14) ?> Rechercher avec <?= htmlspecialchars($userAi['name']) ?>
           </button>
         </div>
       </div>
@@ -182,10 +171,6 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
       <button type="button" class="wip-btn wip-btn--secondary" data-ext-search="google">
         <?= portal_icon('search', 15) ?> Rechercher avec Google
       </button>
-      <button type="button" class="wip-btn wip-btn--primary" data-ext-search="ai">
-        <?= portal_icon('star', 15) ?> Rechercher avec <?= htmlspecialchars($userAi['name']) ?>
-      </button>
-      <a href="/equipe/profile/#ia-preferee" class="wp-search-actions__change">Changer d’IA préférée</a>
     </div>
   </section>
 
@@ -251,7 +236,6 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
     <p style="margin:0 0 12px;">Aucune application interne ne correspond à votre recherche.</p>
     <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;">
       <button type="button" class="wip-btn wip-btn--secondary" data-ext-search="google">Rechercher avec Google</button>
-      <button type="button" class="wip-btn wip-btn--primary" data-ext-search="ai">Rechercher avec <?= htmlspecialchars($userAi['name']) ?></button>
     </div>
   </div>
 </main>
@@ -314,7 +298,6 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
 <script>
 (function () {
   var APPS = <?= json_encode($suggestData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
-  var USER_AI = <?= json_encode($userAi, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
   var SEARCH_CFG = <?= json_encode($searchCfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>;
   var DOC_ICONS = <?= json_encode($docIcons, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>;
 
@@ -347,24 +330,6 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
       var gUrl = q ? ('https://www.google.com/search?q=' + encodeURIComponent(q)) : 'https://www.google.com/';
       window.open(gUrl, '_blank', 'noopener,noreferrer');
       return;
-    }
-    if (mode === 'ai') {
-      if (!q) {
-        window.open(USER_AI.url, '_blank', 'noopener,noreferrer');
-        return;
-      }
-      if (USER_AI.supports_q) {
-        if (USER_AI.id === 'claude' && navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(q).catch(function () {});
-        }
-        window.open(USER_AI.search_url + encodeURIComponent(q), '_blank', 'noopener,noreferrer');
-      } else {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(q).catch(function () {});
-          showToast('Requête copiée — collez-la dans ' + USER_AI.name + ' (Ctrl+V)');
-        }
-        window.open(USER_AI.url, '_blank', 'noopener,noreferrer');
-      }
     }
   }
 
@@ -671,15 +636,6 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
   document.querySelectorAll('[data-ext-search]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       launchExternal(btn.getAttribute('data-ext-search'));
-    });
-  });
-
-  document.querySelectorAll('.wp-ai-star-btn, .wp-ai-hero-fab').forEach(function (link) {
-    link.addEventListener('click', function (e) {
-      if (input && input.value.trim() !== '') {
-        e.preventDefault();
-        launchExternal('ai');
-      }
     });
   });
 

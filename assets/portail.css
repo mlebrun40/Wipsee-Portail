@@ -171,70 +171,12 @@ body {
 }
 
 /* ---------- Bouton étoile IA préférée ---------- */
-.wp-ai-star-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 13px;
-  border-radius: var(--radius-pill);
-  border: 1px solid #E8D292;
-  background: var(--avertissement-fond, #FBF6EA);
-  color: var(--jaune-ocre-texte, #8C6E20);
-  text-decoration: none;
-  font-size: 13px;
-  font-weight: 700;
-  transition: background-color 0.15s, border-color 0.15s, transform 0.15s;
-}
 
-.wp-ai-star-btn svg {
-  fill: var(--jaune-ocre, #D7AA31);
-  color: var(--jaune-ocre-texte, #8C6E20);
-}
 
-.wp-ai-star-btn:hover {
-  background: #F6E9C5;
-  border-color: var(--jaune-ocre, #D7AA31);
-  transform: translateY(-1px);
-}
 
-.wp-ai-hero-fab {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 11px 18px;
-  border-radius: var(--radius-md);
-  border: 1px solid #E5CA78;
-  background: var(--surface);
-  color: var(--ink);
-  text-decoration: none;
-  font-size: 14px;
-  font-weight: 700;
-  box-shadow: var(--shadow-sm);
-  transition: transform 0.15s, border-color 0.15s, background-color 0.15s;
-}
 
-.wp-ai-hero-fab__star {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: var(--avertissement-fond);
-  color: var(--jaune-ocre-texte);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-}
 
-.wp-ai-hero-fab__star svg {
-  fill: var(--jaune-ocre);
-  color: var(--jaune-ocre-texte);
-}
 
-.wp-ai-hero-fab:hover {
-  border-color: var(--jaune-ocre);
-  background: var(--avertissement-fond);
-  transform: translateY(-2px);
-}
 
 /* ---------- Barre de recherche centrale avec auto-suggestion ---------- */
 .wp-search-center {
@@ -317,17 +259,7 @@ body {
   margin-top: var(--space-3);
 }
 
-.wp-search-actions__change {
-  font-size: 12px;
-  color: var(--ink-subtle);
-  text-decoration: none;
-  font-weight: 600;
-}
 
-.wp-search-actions__change:hover {
-  color: var(--bleu-petrole-texte);
-  text-decoration: underline;
-}
 
 .wp-suggest-box {
   position: absolute;
@@ -1133,8 +1065,6 @@ body {
   .wp-header__inner { gap: 8px; padding-left: 16px; padding-right: 16px; }
   .wip-header__actions { gap: 6px; flex-wrap: nowrap; min-width: 0; }
   .wip-header__logo img { height: 26px; width: auto; }
-  .wp-ai-star-btn { padding: 6px 8px; }
-  .wp-ai-star-btn span { display: none; }
   .wp-user-chip { padding: 2px; }
   .wip-header__actions .wip-btn--sm { padding-left: 10px; padding-right: 10px; }
 }

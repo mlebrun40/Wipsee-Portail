@@ -1,4 +1,4 @@
-# Portail interne Wipsee — v2.12.0
+# Portail interne Wipsee — v2.13.0
 
 Portail PHP 8.3 hébergé sur `wipsee-pologne` (100.116.32.2:8121, publié par le nginx de `coeur-01`, depuis le 17/12/2026) via le système `site` (`/srv/sites/portail-wipsee/src/`, domaine `https://portail.maison-europe-wipsee.fr`).
 
@@ -92,3 +92,7 @@ Portail PHP 8.3 hébergé sur `wipsee-pologne` (100.116.32.2:8121, publié par l
 - **Info pack** : colonne `lieux.infopack_url` (ajoutée automatiquement par `demandes_db()`, URL http(s) validée par `demandes_url_web`), saisie dans `/equipe/demandes/lieux.php`. Affichée sur l'accueil public (bouton « Info pack ↗ »), dans le formulaire mobilité (sous le choix du projet), sur la page de suivi, dans l'accusé de réception et dans la fiche équipe.
 - **Offre publiée** : `demandes_champs_offre()` ajoute à toutes les candidatures (mobilité, stage, service civique, bénévolat) `offre_publiee` (oui/non, obligatoire) + `offre_reference` (lien ou intitulé, facultatif, affiché si oui). Visible dans la fiche, l'export CSV et la notification.
 - **Notifications des démarches du public** (`demandes_destinataires_notif($d)`) : demande non attribuée → `DEMANDES_NOTIF_EMAILS` (contact@maison-europe-wipsee.fr) ; attribuée → uniquement la personne référente (`suivi_par`). Concerne la nouvelle demande et **chaque dépôt de pièces** (« Nouveau dépôt » ou « Pièces déposées » si complet). À l'attribution, mail « Une demande vous est attribuée » à la personne (pas si elle se l'attribue elle-même). Chaque envoi ou échec est tracé dans l'historique avec ses destinataires.
+
+## Recherche « avec l'IA » retirée (v2.13.0, 21/12/2026)
+- Supprimés à la demande : boutons « Rechercher avec <IA> », bouton « Mon IA préférée » (accueil) et étoile IA de l'en-tête, réglage « Mon IA préférée » du profil, `portal_ai_providers()` / `portal_user_ai()`. La barre centrale cherche les applications, les documents (base interne + Drive) et propose Google.
+- `data/user_prefs.json` reste utilisé pour les préférences simples (`drive_invite_off`) ; l'ancienne clé `preferred_ai` y est ignorée. La tuile « Wips'IA » de la grille (application) n'est pas concernée.

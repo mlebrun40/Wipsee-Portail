@@ -1,4 +1,4 @@
-# Wipsee-Portail (v2.12.0)
+# Wipsee-Portail (v2.13.0)
 
 Portail associatif interne de la **Maison de l'Europe des Landes — Wipsee** (`https://portail.maison-europe-wipsee.fr`).
 

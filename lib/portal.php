@@ -71,49 +71,8 @@ function portal_is_admin(?array $user): bool
     return false;
 }
 
-// ── Préférences utilisateur (IA préférée par défaut : Gemini) ──
-
-function portal_ai_providers(): array
-{
-    return [
-        'gemini' => [
-            'id'         => 'gemini',
-            'name'       => 'Gemini',
-            'desc'       => 'L’assistant IA de Google Workspace (par défaut)',
-            'url'        => 'https://gemini.google.com/app',
-            'search_url' => 'https://www.google.com/search?udm=50&q=',
-            'supports_q' => true,
-            'color'      => 'bleu',
-        ],
-        'claude' => [
-            'id'         => 'claude',
-            'name'       => 'Claude',
-            'desc'       => 'L’assistant IA d’Anthropic (rédaction, analyse, code)',
-            'url'        => 'https://claude.ai/new',
-            'search_url' => 'https://claude.ai/new?q=',
-            'supports_q' => true,
-            'color'      => 'jaune',
-        ],
-        'wipsia' => [
-            'id'         => 'wipsia',
-            'name'       => "Wips'IA",
-            'desc'       => 'L’assistant IA interne hébergé pour Wipsee',
-            'url'        => 'https://ia.maison-europe-wipsee.fr/',
-            'search_url' => 'https://ia.maison-europe-wipsee.fr/?q=',
-            'supports_q' => true,
-            'color'      => 'rose',
-        ],
-        'chatgpt' => [
-            'id'         => 'chatgpt',
-            'name'       => 'ChatGPT',
-            'desc'       => 'L’assistant IA d’OpenAI',
-            'url'        => 'https://chatgpt.com/',
-            'search_url' => 'https://chatgpt.com/?q=',
-            'supports_q' => true,
-            'color'      => 'vert',
-        ],
-    ];
-}
+// ── Préférences utilisateur (ex. drive_invite_off) ──
+// (L'IA préférée et la recherche « avec l'IA » ont été retirées en v2.13.0.)
 
 function portal_prefs_file(): string
 {
@@ -122,49 +81,13 @@ function portal_prefs_file(): string
 
 function portal_get_user_prefs(string $email): array
 {
-    $defaults = ['preferred_ai' => 'gemini'];
-    $key = mb_strtolower(trim($email));
-    if ($key === '') {
-        return $defaults;
-    }
+    $key  = mb_strtolower(trim($email));
     $file = portal_prefs_file();
-    if (!is_file($file)) {
-        return $defaults;
+    if ($key === '' || !is_file($file)) {
+        return [];
     }
     $all = json_decode((string) file_get_contents($file), true);
-    if (!is_array($all) || empty($all[$key]) || !is_array($all[$key])) {
-        return $defaults;
-    }
-    $prefs = array_merge($defaults, $all[$key]);
-    if (!isset(portal_ai_providers()[$prefs['preferred_ai']])) {
-        $prefs['preferred_ai'] = 'gemini';
-    }
-    return $prefs;
-}
-
-function portal_save_user_prefs(string $email, array $prefs): bool
-{
-    $key = mb_strtolower(trim($email));
-    if ($key === '') {
-        return false;
-    }
-    $file = portal_prefs_file();
-    $dir  = dirname($file);
-    if (!is_dir($dir)) {
-        @mkdir($dir, 0750, true);
-    }
-    $all = is_file($file) ? (json_decode((string) file_get_contents($file), true) ?: []) : [];
-    $providers = portal_ai_providers();
-    $ai = (string) ($prefs['preferred_ai'] ?? 'gemini');
-    if (!isset($providers[$ai])) {
-        $ai = 'gemini';
-    }
-    $all[$key] = array_merge(is_array($all[$key] ?? null) ? $all[$key] : [], ['preferred_ai' => $ai, 'updated_at' => time()]);
-    return file_put_contents(
-        $file,
-        json_encode($all, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-        LOCK_EX
-    ) !== false;
+    return is_array($all) && is_array($all[$key] ?? null) ? $all[$key] : [];
 }
 
 /** Enregistre une préférence simple (ex. drive_invite_off) sans toucher aux autres. */
@@ -182,13 +105,6 @@ function portal_set_user_pref(string $email, string $name, $value): bool
         json_encode($all, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
         LOCK_EX
     ) !== false;
-}
-
-function portal_user_ai(array $user): array
-{
-    $providers = portal_ai_providers();
-    $prefs     = portal_get_user_prefs((string) ($user['email'] ?? $user['username'] ?? ''));
-    return $providers[$prefs['preferred_ai']] ?? $providers['gemini'];
 }
 
 /** Gestion des badges : admins du portail + BADGES_GESTION_ROLES (voir lib/badges.php). */
@@ -610,7 +526,6 @@ function portal_nav_visible(array $it, array $user): bool
 function portal_render_header(array $user, string $active = 'home'): void
 {
     $isAdmin  = portal_is_admin($user);
-    $ai       = portal_user_ai($user);
     $logo     = htmlspecialchars(portal_logo_horizontal());
     $appName  = htmlspecialchars(APP_NAME);
     $fullName = htmlspecialchars(trim(($user['firstname'] ?? '') . ' ' . ($user['lastname'] ?? '')) ?: ($user['email'] ?? 'Membre'));
@@ -638,10 +553,7 @@ function portal_render_header(array $user, string $active = 'home'): void
     echo '    </nav>';
 
     echo '    <div class="wip-header__actions">';
-    echo '      <a href="' . htmlspecialchars($ai['url']) . '" target="_blank" rel="noopener noreferrer" class="wp-ai-star-btn" title="Ouvrir mon IA préférée : ' . htmlspecialchars($ai['name']) . '">';
-    echo '        ' . portal_icon('star', 16) . '<span>' . htmlspecialchars($ai['name']) . '</span>';
-    echo '      </a>';
-    echo '      <a href="/equipe/profile/" class="wp-user-chip' . $profCls . '" title="Voir mon profil et mes préférences">';
+    echo '      <a href="/equipe/profile/" class="wp-user-chip' . $profCls . '" title="Voir mon profil">';
     echo '        <span class="wp-user-chip__avatar">' . $inits . '</span>';
     echo '        <span class="wp-user-chip__name">' . $fullName . '</span>';
     echo '      </a>';
