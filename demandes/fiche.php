@@ -13,7 +13,7 @@ $d = demandes_get($id);
 if (!$d) {
     http_response_code(404);
     demandes_flash('Demande introuvable (peut-être supprimée).');
-    header('Location: /demandes/');
+    header('Location: /equipe/demandes/');
     exit;
 }
 $moi = demandes_auteur($user);
@@ -24,7 +24,7 @@ $t = $types[$d['type']];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!hash_equals($csrf, (string) ($_POST['csrf'] ?? ''))) {
         demandes_flash('Session expirée : rechargez la page et recommencez.');
-        header('Location: /demandes/fiche.php?id=' . $id);
+        header('Location: /equipe/demandes/fiche.php?id=' . $id);
         exit;
     }
     $e = fn ($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
@@ -40,6 +40,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             demandes_maj($id, ['suivi_par' => $s]);
             demandes_historique_ajouter($id, $moi, 'suivi', $s ? 'Suivi par ' . demandes_nom_equipe($s) : 'Suivi retiré');
             $msg = $s ? 'Demande attribuée à ' . demandes_nom_equipe($s) . '.' : 'Plus personne ne suit cette demande.';
+            // Prévenir la personne référente (sauf si elle se l'attribue elle-même)
+            if ($s && $s !== ($d['suivi_par'] ?? null) && $s !== mb_strtolower((string) ($user['email'] ?? ''))) {
+                $t = demandes_types()[$d['type']];
+                $err = demandes_mail($s, 'Demande attribuée : ' . demandes_nom_complet($d) . ' (' . mb_strtolower($t['court']) . ')', 'Une demande vous est attribuée', [
+                    $e($moi) . ' vous a attribué la ' . ($d['type'] === 'rdv' ? 'demande de rendez-vous' : $e(mb_strtolower($t['titre']))) . ' de <strong>' . $e(demandes_nom_complet($d)) . '</strong> (reçue le ' . $e(demandes_date_fr($d['cree_le'])) . ').',
+                    'Vous recevrez désormais les notifications de cette demande (nouveaux dépôts, dossier complet).',
+                ], ['Ouvrir la demande', demandes_url('/equipe/demandes/fiche.php?id=' . $id)], $replyTo);
+                demandes_historique_ajouter($id, 'système', 'mail', $err === null ? 'Attribution signalée par mail à ' . $s : 'Mail d’attribution NON envoyé à ' . $s . ' : ' . $err);
+                $msg .= $err === null ? ' Mail envoyé à ' . demandes_nom_equipe($s) . '.' : ' ATTENTION : mail non envoyé (' . $err . ').';
+            }
             break;
         case 'notes':
             demandes_maj($id, ['notes' => mb_substr($texte, 0, 20000)]);
@@ -166,13 +176,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             demandes_supprimer($id);
             error_log('demandes : demande ' . $id . ' (' . $d['type'] . ') supprimée par ' . ($user['email'] ?? '?'));
             demandes_flash('Demande de ' . demandes_nom_complet($d) . ' supprimée définitivement, avec ses documents.');
-            header('Location: /demandes/?g=' . ($cand ? 'candidatures' : 'rdv'));
+            header('Location: /equipe/demandes/?g=' . ($cand ? 'candidatures' : 'rdv'));
             exit;
     }
     if ($msg !== '') {
         demandes_flash($msg);
     }
-    header('Location: /demandes/fiche.php?id=' . $id);
+    header('Location: /equipe/demandes/fiche.php?id=' . $id);
     exit;
 }
 
@@ -264,6 +274,7 @@ portal_render_head(demandes_nom_complet($d) . ' — ' . $t['court']);
           <?php endforeach; ?>
         </ul>
         <?php if ($d['type'] === 'mobilite' && ($lieuFiche = demandes_lieu((int) ($d['donnees']['lieu_id'] ?? 0)))): ?>
+        <?php if ($lieuFiche['infopack_url'] !== ''): ?><p class="wp-dem-texte" style="font-size:14px;"><a href="<?= $e($lieuFiche['infopack_url']) ?>" target="_blank" rel="noopener">Info pack du projet « <?= $e($lieuFiche['nom']) ?> » ↗</a></p><?php endif; ?>
         <p class="wp-dem-texte" style="font-size:14px;"><a href="/equipe/demandes/lieux.php?modifier=<?= (int) $lieuFiche['id'] ?>#docs">Documents demandés à toutes les candidatures du projet « <?= $e($lieuFiche['nom']) ?> » →</a></p>
         <?php endif; ?>
         <?php if ($d['statut'] !== 'refusee'): ?>

@@ -88,7 +88,7 @@ demandes_public_debut($type !== '' ? $types[$type]['titre'] : 'Candidater', 'can
     <?= demandes_champs_antirobot() ?>
     <?php demandes_afficher_formulaire(demandes_sections($type, ['lieux' => $lieux]), $valeurs, $erreurs); ?>
     <?php if ($type === 'mobilite'): ?>
-    <script type="application/json" id="dem-lieux"><?= json_encode(array_column(array_map(fn ($l) => ['id' => (string) $l['id'], 'description' => $l['description'], 'dates' => trim(($l['date_debut'] ? 'Du ' . demandes_date_fr($l['date_debut']) : '') . ($l['date_fin'] ? ' au ' . demandes_date_fr($l['date_fin']) : ''))], $lieux), null, 'id'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
+    <script type="application/json" id="dem-lieux"><?= json_encode(array_column(array_map(fn ($l) => ['id' => (string) $l['id'], 'description' => $l['description'], 'infopack' => $l['infopack_url'], 'dates' => trim(($l['date_debut'] ? 'Du ' . demandes_date_fr($l['date_debut']) : '') . ($l['date_fin'] ? ' au ' . demandes_date_fr($l['date_fin']) : ''))], $lieux), null, 'id'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
     <?php endif; ?>
     <div class="wp-dem-envoi">
       <a class="wip-btn wip-btn--tertiary" href="/candidature/">Annuler</a>

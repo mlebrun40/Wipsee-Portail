@@ -11,7 +11,7 @@ $user = nl_require_acces('/equipe/newsletters/edition.php?id=' . $id);
 $edition = nl_edition($id);
 if (!$edition) {
     nl_flash('Cette édition n’existe pas ou a été supprimée.');
-    header('Location: /newsletters/');
+    header('Location: /equipe/newsletters/');
     exit;
 }
 $gerer = nl_peut_gerer($user);
@@ -146,7 +146,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (!$gerer) throw new RuntimeException('Action réservée aux responsables des newsletters (Administration).');
                 nl_supprimer_edition($id);
                 nl_flash('Édition supprimée.');
-                header('Location: /newsletters/');
+                header('Location: /equipe/newsletters/');
                 exit;
             default:
                 throw new RuntimeException('Action inconnue.');

@@ -26,7 +26,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         portal_save_user_prefs((string) ($user['email'] ?? $user['username'] ?? ''), ['preferred_ai' => $chosen]);
         $_SESSION['profile_flash'] = ['Votre IA préférée est désormais « ' . $providers[$chosen]['name'] . ' ».', 'succes'];
-        header('Location: /profile/#ia-preferee');
+        header('Location: /equipe/profile/#ia-preferee');
         exit;
     }
 }

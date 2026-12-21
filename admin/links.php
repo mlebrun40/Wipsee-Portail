@@ -59,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $_SESSION['admin_flash'] = ['Application « ' . $newLink['label'] . ' » mise à jour.', 'succes'];
                 }
                 portal_save_links($links);
-                header('Location: /admin/links.php');
+                header('Location: /equipe/admin/links.php');
                 exit;
             }
         } elseif ($action === 'delete' && isset($links[$idx])) {
@@ -67,7 +67,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             array_splice($links, $idx, 1);
             portal_save_links($links);
             $_SESSION['admin_flash'] = ['Application « ' . $label . ' » retirée de la grille.', 'succes'];
-            header('Location: /admin/links.php');
+            header('Location: /equipe/admin/links.php');
             exit;
         } elseif (($action === 'move_up' || $action === 'move_down') && isset($links[$idx])) {
             $target = $action === 'move_up' ? $idx - 1 : $idx + 1;
@@ -76,7 +76,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 portal_save_links($links);
                 $_SESSION['admin_flash'] = ['Ordre de la grille mis à jour.', 'succes'];
             }
-            header('Location: /admin/links.php');
+            header('Location: /equipe/admin/links.php');
             exit;
         } elseif (str_starts_with($action, 'nav_')) {
             // ── Barre de navigation ──
@@ -129,19 +129,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif ($action === 'nav_reinitialiser') {
                 @unlink(portal_nav_file());
                 $_SESSION['admin_flash'] = ['Barre de navigation remise par défaut.', 'info'];
-                header('Location: /admin/links.php#navbar');
+                header('Location: /equipe/admin/links.php#navbar');
                 exit;
             }
             if ($msg !== null) {
                 portal_save_nav($nav);
                 $_SESSION['admin_flash'] = [$msg, 'succes'];
-                header('Location: /admin/links.php#navbar');
+                header('Location: /equipe/admin/links.php#navbar');
                 exit;
             }
         } elseif ($action === 'reset') {
             portal_save_links(PORTAL_LINKS);
             $_SESSION['admin_flash'] = ['Grille réinitialisée avec les applications par défaut.', 'info'];
-            header('Location: /admin/links.php');
+            header('Location: /equipe/admin/links.php');
             exit;
         }
     }

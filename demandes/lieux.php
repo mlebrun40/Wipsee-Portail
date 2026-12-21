@@ -17,7 +17,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             demandes_flash('Donnez un nom au projet.');
         } else {
             demandes_lieu_enregistrer($_POST);
-            demandes_flash('Projet « ' . trim((string) $_POST['nom']) . ' » enregistré.');
+            $lienKo = trim((string) ($_POST['infopack_url'] ?? '')) !== '' && demandes_url_web((string) $_POST['infopack_url']) === '';
+            demandes_flash('Projet « ' . trim((string) $_POST['nom']) . ' » enregistré.' . ($lienKo ? ' ATTENTION : lien de l’info pack ignoré (il doit commencer par https://).' : ''));
         }
     } elseif (($_POST['action'] ?? '') === 'doc_ajouter') {
         $l = demandes_lieu((int) ($_POST['lieu'] ?? 0));
@@ -51,7 +52,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
             demandes_flash('Document « ' . $nom . ' » ajouté au projet.' . ($prevenus ? ' ' . $prevenus . ' candidat·e' . ($prevenus > 1 ? 's' : '') . ' prévenu·e' . ($prevenus > 1 ? 's' : '') . ' par mail.' : '') . ($echecs ? ' ATTENTION : ' . $echecs . ' mail(s) non envoyé(s).' : ''));
-            header('Location: /demandes/lieux.php?modifier=' . (int) $l['id'] . '#docs');
+            header('Location: /equipe/demandes/lieux.php?modifier=' . (int) $l['id'] . '#docs');
             exit;
         }
     } elseif (($_POST['action'] ?? '') === 'doc_retirer') {
@@ -65,7 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             demandes_db()->prepare('DELETE FROM fichiers WHERE cle = ?')->execute([$cle]);
             demandes_db()->prepare('DELETE FROM lieux_documents WHERE id = ?')->execute([(int) $doc['id']]);
             demandes_flash('Document « ' . $doc['nom'] . ' » retiré du projet (et les fichiers déposés pour lui).');
-            header('Location: /demandes/lieux.php?modifier=' . (int) $doc['lieu_id'] . '#docs');
+            header('Location: /equipe/demandes/lieux.php?modifier=' . (int) $doc['lieu_id'] . '#docs');
             exit;
         }
     } elseif (($_POST['action'] ?? '') === 'supprimer') {
@@ -77,7 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             demandes_flash('Des candidatures portent sur ce projet : fermez-le plutôt (case « ouvert aux candidatures »).');
         }
     }
-    header('Location: /demandes/lieux.php');
+    header('Location: /equipe/demandes/lieux.php');
     exit;
 }
 
@@ -111,7 +112,7 @@ portal_render_head('Projets de mobilité');
           <tbody>
           <?php foreach ($lieux as $l): $n = demandes_lieu_utilise((int) $l['id']); ?>
             <tr>
-              <td><strong><?= $e($l['nom']) ?></strong><?= $l['discover_eu'] ? ' <span class="wip-badge wip-badge--info">Discover EU</span>' : '' ?><?php if ($l['description'] !== ''): ?><br><span class="wp-badges-sous"><?= $e(mb_strimwidth($l['description'], 0, 140, '…')) ?></span><?php endif; ?></td>
+              <td><strong><?= $e($l['nom']) ?></strong><?= $l['discover_eu'] ? ' <span class="wip-badge wip-badge--info">Discover EU</span>' : '' ?><?php if ($l['description'] !== ''): ?><br><span class="wp-badges-sous"><?= $e(mb_strimwidth($l['description'], 0, 140, '…')) ?></span><?php endif; ?><?php if ($l['infopack_url'] !== ''): ?><br><a href="<?= $e($l['infopack_url']) ?>" target="_blank" rel="noopener">Info pack ↗</a><?php else: ?><br><span class="wp-badges-sous">Pas d’info pack</span><?php endif; ?></td>
               <td class="wp-dem-nowrap"><?= $e(trim(demandes_date_fr($l['date_debut']) . ($l['date_fin'] ? ' → ' . demandes_date_fr($l['date_fin']) : ''))) ?: '—' ?></td>
               <td><?php $docs = demandes_lieu_documents((int) $l['id']); ?><?= $docs ? $e(implode(', ', array_column($docs, 'nom'))) : '<span class="wp-badges-sous">—</span>' ?></td>
               <td><?= $n ? '<a href="/equipe/demandes/?g=candidatures&amp;lieu=' . (int) $l['id'] . '">' . $n . '</a>' : '0' ?></td>
@@ -138,6 +139,7 @@ portal_render_head('Projets de mobilité');
         <input type="hidden" name="id" value="<?= (int) ($edit['id'] ?? 0) ?>">
         <div class="wip-field"><label class="wip-field__label" for="ln">Nom</label><input class="wip-input" id="ln" name="nom" required maxlength="150" value="<?= $e($edit['nom'] ?? '') ?>" placeholder="Ex. : Échange de jeunes — Lisbonne"></div>
         <div class="wip-field"><label class="wip-field__label" for="ld">Description (affichée aux candidat·es)</label><textarea class="wip-textarea" id="ld" name="description" rows="4"><?= $e($edit['description'] ?? '') ?></textarea></div>
+        <div class="wip-field"><label class="wip-field__label" for="li">Lien de l’info pack</label><input class="wip-input" type="url" id="li" name="infopack_url" maxlength="500" value="<?= $e($edit['infopack_url'] ?? '') ?>" placeholder="https://… (Google Drive, Canva, PDF en ligne…)"><p class="wip-field__hint">Affiché sur l’accueil public, dans le formulaire de candidature, sur la page de suivi et dans l’accusé de réception. Pensez à partager le document « à toute personne disposant du lien ».</p></div>
         <div class="wp-dem-ligne">
           <div class="wip-field"><label class="wip-field__label" for="l1">Début</label><input class="wip-input" type="date" id="l1" name="date_debut" value="<?= $e($edit['date_debut'] ?? '') ?>"></div>
           <div class="wip-field"><label class="wip-field__label" for="l2">Fin</label><input class="wip-input" type="date" id="l2" name="date_fin" value="<?= $e($edit['date_fin'] ?? '') ?>"></div>

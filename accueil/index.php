@@ -51,7 +51,10 @@ demandes_public_debut('Votre espace mobilité et formation citoyenne', 'accueil'
       <h3 class="wp-acc-projet__nom"><?= $e($l['nom']) ?></h3>
       <?php if ($dates !== ''): ?><p class="wp-acc-projet__dates"><?= $e($dates) ?></p><?php endif; ?>
       <?php if ($l['description'] !== ''): ?><p class="wp-acc-projet__desc"><?= $e(mb_strimwidth($l['description'], 0, 220, '…')) ?></p><?php endif; ?>
-      <a class="wip-btn wip-btn--secondary wip-btn--sm" href="/candidature/?type=mobilite&amp;projet=<?= (int) $l['id'] ?>">Candidater à ce projet</a>
+      <div class="wp-acc-projet__actions">
+        <a class="wip-btn wip-btn--secondary wip-btn--sm" href="/candidature/?type=mobilite&amp;projet=<?= (int) $l['id'] ?>">Candidater à ce projet</a>
+        <?php if ($l['infopack_url'] !== ''): ?><a class="wip-btn wip-btn--tertiary wip-btn--sm" href="<?= $e($l['infopack_url']) ?>" target="_blank" rel="noopener">Info pack ↗</a><?php endif; ?>
+      </div>
     </article>
     <?php endforeach; ?>
   </div>

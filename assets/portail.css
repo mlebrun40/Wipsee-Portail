@@ -1511,3 +1511,7 @@ summary.wp-dem-bloc__titre { cursor:pointer; margin:0; }
 .wp-acc-aparte { margin-top:8px; }
 .wp-acc-aparte a { color:var(--bleu-petrole-texte); font-weight:600; }
 @media (max-width:620px) { .wp-dem-public__nav { justify-content:center; gap:2px; } .wp-dem-public__nav a { padding:7px 10px; font-size:14px; } .wp-acc-carte { gap:12px; padding:16px; } .wp-acc-carte__icone { width:42px; height:42px; font-size:20px; } .wp-acc-hero__actions .wip-btn { flex:1 1 auto; text-align:center; } }
+
+/* v2.12.0 — info pack des projets de mobilité */
+.wp-dem-infopack { display:inline-block; margin-top:8px; font-weight:600; }
+.wp-acc-projet__actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }

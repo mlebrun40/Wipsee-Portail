@@ -26,7 +26,7 @@ if (!empty($_GET['etat'])) {
 }
 if (!$g || !$edition) {
     nl_flash('Cette génération n’existe pas.');
-    header('Location: /newsletters/');
+    header('Location: /equipe/newsletters/');
     exit;
 }
 if (!empty($_GET['brut'])) {

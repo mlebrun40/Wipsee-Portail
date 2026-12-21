@@ -31,7 +31,7 @@ $doc    = null;
 if ($slug !== '') {
     $doc = docs_lire($slug);
     if ($doc === null) {
-        header('Location: /docs/');
+        header('Location: /equipe/docs/');
         exit;
     }
 }
@@ -50,7 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif (($_POST['action'] ?? '') === 'supprimer' && $doc !== null) {
         docs_supprimer($doc['slug']);
         $_SESSION['flash_docs'] = '« ' . $doc['titre'] . ' » a été supprimée.';
-        header('Location: /docs/');
+        header('Location: /equipe/docs/');
         exit;
     } else {
         $valeurs = [

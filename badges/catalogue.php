@@ -24,7 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             badges_flash('« ' . $b['nom'] . ' » est de nouveau proposé.');
         }
     }
-    header('Location: /badges/catalogue.php');
+    header('Location: /equipe/badges/catalogue.php');
     exit;
 }
 

@@ -106,6 +106,15 @@ function demandes_champs_identite(bool $naissance): array
     return $c;
 }
 
+/** Question commune aux candidatures : fait-elle suite à une offre publiée ? */
+function demandes_champs_offre(): array
+{
+    return [
+        ['cle' => 'offre_publiee', 'label' => 'Votre candidature fait-elle suite à une offre publiée ?', 'type' => 'radio', 'requis' => true, 'options' => DEMANDES_OUI_NON],
+        ['cle' => 'offre_reference', 'label' => 'Lien ou intitulé de l’offre', 'type' => 'text', 'requis' => false, 'aide' => 'Facultatif : l’adresse de l’annonce ou son titre, et où vous l’avez vue.', 'si' => ['cle' => 'offre_publiee', 'val' => 'oui']],
+    ];
+}
+
 function demandes_section_rgpd(): array
 {
     return [
@@ -165,6 +174,7 @@ function demandes_sections(string $type, array $ctx = []): array
             return [
                 ['titre' => 'Votre projet', 'champs' => [
                     ['cle' => 'lieu_id', 'label' => 'Projet de mobilité', 'type' => 'lieu', 'requis' => true, 'options' => $lieux],
+                    ...demandes_champs_offre(),
                 ]],
                 ['titre' => 'Vos informations', 'champs' => array_merge(demandes_champs_identite(true), [
                     ['cle' => 'adresse_residence', 'label' => 'Adresse de résidence', 'type' => 'text', 'requis' => false, 'auto' => 'street-address'],
@@ -220,6 +230,7 @@ function demandes_sections(string $type, array $ctx = []): array
                     ['cle' => 'stage_ecole', 'label' => 'École ou établissement', 'type' => 'text', 'requis' => true],
                     ['cle' => 'stage_ville', 'label' => 'Ville de l’établissement', 'type' => 'text', 'requis' => true],
                     ['cle' => 'stage_code_postal', 'label' => 'Code postal', 'type' => 'text', 'requis' => true],
+                    ...demandes_champs_offre(),
                     ['cle' => 'stage_domaine', 'label' => 'Domaine du stage', 'type' => 'text', 'requis' => true],
                     ['cle' => 'stage_raison', 'label' => 'Pourquoi ce stage ?', 'type' => 'textarea', 'requis' => true],
                     ['cle' => 'stage_comment_association', 'label' => 'Comment avez-vous connu notre association ?', 'type' => 'text', 'requis' => true],
@@ -246,6 +257,7 @@ function demandes_sections(string $type, array $ctx = []): array
                     ]],
                 ])],
                 ['titre' => 'Votre service civique', 'champs' => [
+                    ...demandes_champs_offre(),
                     ['cle' => 'motivation', 'label' => 'Quelle est votre motivation pour le service civique ?', 'type' => 'textarea', 'requis' => true, 'aide' => 'Vos motivations personnelles et vos objectifs.'],
                 ]],
                 ['titre' => 'Vos documents', 'intro' => 'Au format PDF, 10 Mo maximum chacun.', 'champs' => [
@@ -259,6 +271,7 @@ function demandes_sections(string $type, array $ctx = []): array
             return [
                 ['titre' => 'Vos informations', 'champs' => demandes_champs_identite(true)],
                 ['titre' => 'Votre bénévolat', 'champs' => [
+                    ...demandes_champs_offre(),
                     ['cle' => 'motivation', 'label' => 'Pourquoi souhaitez-vous faire du bénévolat ?', 'type' => 'textarea', 'requis' => true, 'aide' => 'Ce qui vous motive et vos objectifs personnels.'],
                     ['cle' => 'activites', 'label' => 'Quels types d’activités ou domaines vous intéressent ?', 'type' => 'textarea', 'requis' => true],
                     ['cle' => 'competences', 'label' => 'Quelles compétences avez-vous ou souhaitez-vous développer ?', 'type' => 'textarea', 'requis' => true],

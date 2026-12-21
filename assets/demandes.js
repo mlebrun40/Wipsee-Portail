@@ -54,11 +54,15 @@
         sel.parentNode.appendChild(info);
       }
       var l = JSON.parse(lieux.textContent)[sel.value];
-      info.hidden = !l || (!l.description && !l.dates);
+      info.hidden = !l || (!l.description && !l.dates && !l.infopack);
       info.textContent = '';
       if (l) {
         if (l.dates) { var d = document.createElement('strong'); d.textContent = l.dates; info.appendChild(d); }
         if (l.description) { var p = document.createElement('p'); p.textContent = l.description; info.appendChild(p); }
+        if (l.infopack && /^https?:\/\//i.test(l.infopack)) {
+          var a = document.createElement('a'); a.href = l.infopack; a.target = '_blank'; a.rel = 'noopener';
+          a.className = 'wp-dem-infopack'; a.textContent = 'Lire l’info pack du projet ↗'; info.appendChild(a);
+        }
       }
     }
   }

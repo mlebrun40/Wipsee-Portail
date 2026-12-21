@@ -61,13 +61,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             demandes_historique_ajouter((int) $d['id'], 'candidat·e', 'depot', 'Dépôt : ' . implode(', ', $recus), true);
         }
         $d = demandes_get((int) $d['id']);
-        if ($recus && $d['statut'] === 'documents' && demandes_pieces_completes($d)) {
-            demandes_maj((int) $d['id'], ['statut' => 'documents_recus']);
-            demandes_historique_ajouter((int) $d['id'], 'système', 'statut', 'Toutes les pièces obligatoires sont déposées', true);
+        if ($recus) {
+            $complet = $d['statut'] === 'documents' && demandes_pieces_completes($d);
+            if ($complet) {
+                demandes_maj((int) $d['id'], ['statut' => 'documents_recus']);
+                demandes_historique_ajouter((int) $d['id'], 'système', 'statut', 'Toutes les pièces obligatoires sont déposées', true);
+            }
+            // Notification : la personne référente si la demande est attribuée, sinon l'adresse générale
             $t = demandes_types()[$d['type']];
-            demandes_mail(demandes_destinataires_equipe(), 'Pièces déposées : ' . demandes_nom_complet($d) . ' (' . mb_strtolower($t['court']) . ')', 'Dossier complet à vérifier',
-                [htmlspecialchars(demandes_nom_complet($d)) . ' a déposé toutes les pièces obligatoires de sa ' . htmlspecialchars(mb_strtolower($t['titre'])) . '.'],
+            $dest = demandes_destinataires_notif($d);
+            $err = demandes_mail($dest,
+                ($complet ? 'Pièces déposées : ' : 'Nouveau dépôt : ') . demandes_nom_complet($d) . ' (' . mb_strtolower($t['court']) . ')',
+                $complet ? 'Dossier complet à vérifier' : 'Nouveaux documents déposés',
+                [htmlspecialchars(demandes_nom_complet($d)) . ($complet ? ' a déposé toutes les pièces obligatoires de sa ' : ' a déposé des documents pour sa ') . htmlspecialchars(mb_strtolower($t['titre'])) . '.',
+                 'Reçu : ' . htmlspecialchars(implode(', ', $recus)) . '.'],
                 ['Vérifier les pièces', demandes_url('/equipe/demandes/fiche.php?id=' . $d['id'])], $d['email']);
+            demandes_historique_ajouter((int) $d['id'], 'système', 'mail', $err === null ? 'Équipe prévenue du dépôt (' . implode(', ', $dest) . ')' : 'Notification du dépôt NON envoyée à ' . implode(', ', $dest) . ' : ' . $err);
             $d = demandes_get((int) $d['id']);
         }
         if (!$erreurs) {
@@ -100,6 +109,7 @@ demandes_public_debut('Suivi de ma candidature', 'candidature');
     <p class="wip-hero__eyebrow"><?= $t['icone'] ?> <?= htmlspecialchars($t['titre']) ?><?= $lieu ? ' · ' . htmlspecialchars($lieu['nom']) : '' ?></p>
     <h1>Bonjour <?= htmlspecialchars($d['prenom']) ?>, voici votre dossier</h1>
     <p>Candidature envoyée le <?= htmlspecialchars(demandes_date_fr($d['cree_le'], true)) ?>. Ce lien est personnel : ne le partagez pas.</p>
+    <?php if ($lieu && $lieu['infopack_url'] !== ''): ?><p><a class="wp-dem-infopack" href="<?= htmlspecialchars($lieu['infopack_url']) ?>" target="_blank" rel="noopener">Lire l’info pack du projet ↗</a></p><?php endif; ?>
   </header>
 
   <?php if ($succes !== ''): ?>

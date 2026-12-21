@@ -11,7 +11,7 @@ $user = badges_require_gestion('/equipe/badges/badge.php' . ($id ? '?id=' . $id 
 $csrf = portal_csrf_token('badges_csrf');
 $badge = $id ? badges_lire($id) : null;
 if ($id && !$badge) {
-    header('Location: /badges/catalogue.php');
+    header('Location: /equipe/badges/catalogue.php');
     exit;
 }
 $erreur = '';
@@ -27,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             badges_enregistrer($badge ? (int) $badge['id'] : null, $v['nom'], $v['description'], $_FILES['image'] ?? [], $user);
             badges_flash($badge ? 'Badge modifié.' : 'Badge ajouté au catalogue.');
-            header('Location: /badges/catalogue.php');
+            header('Location: /equipe/badges/catalogue.php');
             exit;
         } catch (RuntimeException $e) {
             $erreur = $e->getMessage();

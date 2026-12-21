@@ -43,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
             nl_flash($message);
-            header('Location: /newsletters/edition.php?id=' . $id);
+            header('Location: /equipe/newsletters/edition.php?id=' . $id);
             exit;
         } catch (RuntimeException $e) {
             $erreur = $e->getMessage();

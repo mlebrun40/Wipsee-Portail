@@ -34,7 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 badges_flash('Badge attribué à ' . $qui . ', mais le mail n’est pas parti : utilisez « Renvoyer le mail » dans l’historique.');
             }
-            header('Location: /badges/historique.php?vu=' . $a['lien']);
+            header('Location: /equipe/badges/historique.php?vu=' . $a['lien']);
             exit;
         } catch (Throwable $e) {
             $erreur = $e instanceof RuntimeException ? $e->getMessage() : 'Erreur inattendue : le badge n’a pas été attribué.';

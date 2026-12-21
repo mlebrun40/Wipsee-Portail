@@ -10,7 +10,7 @@ $id = (int) ($_GET['id'] ?? 0);
 $user = nl_require_acces('/equipe/newsletters/apercu.php?id=' . $id);
 $edition = nl_edition($id);
 if (!$edition) {
-    header('Location: /newsletters/');
+    header('Location: /equipe/newsletters/');
     exit;
 }
 $projets = array_values(array_filter(nl_projets($id), fn ($p) => $p['elements']));

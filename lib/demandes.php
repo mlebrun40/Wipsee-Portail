@@ -147,6 +147,11 @@ CREATE TABLE IF NOT EXISTS envois (
   le      INTEGER NOT NULL
 );
 SQL);
+    // v2.12.0 : lien de l'info pack des projets de mobilité
+    $cols = array_column($pdo->query('PRAGMA table_info(lieux)')->fetchAll(), 'name');
+    if (!in_array('infopack_url', $cols, true)) {
+        $pdo->exec("ALTER TABLE lieux ADD COLUMN infopack_url TEXT NOT NULL DEFAULT ''");
+    }
     return $pdo;
 }
 
@@ -330,13 +335,31 @@ function demandes_lieu_enregistrer(array $l): int
         demandes_date_valide((string) ($l['date_fin'] ?? '')) ?: null,
         empty($l['actif']) ? 0 : 1,
         empty($l['discover_eu']) ? 0 : 1,
+        demandes_url_web((string) ($l['infopack_url'] ?? '')),
     ];
     if ((int) ($l['id'] ?? 0) > 0) {
-        demandes_db()->prepare('UPDATE lieux SET nom = ?, description = ?, date_debut = ?, date_fin = ?, actif = ?, discover_eu = ? WHERE id = ?')->execute([...$v, (int) $l['id']]);
+        demandes_db()->prepare('UPDATE lieux SET nom = ?, description = ?, date_debut = ?, date_fin = ?, actif = ?, discover_eu = ?, infopack_url = ? WHERE id = ?')->execute([...$v, (int) $l['id']]);
         return (int) $l['id'];
     }
-    demandes_db()->prepare('INSERT INTO lieux (nom, description, date_debut, date_fin, actif, discover_eu) VALUES (?, ?, ?, ?, ?, ?)')->execute($v);
+    demandes_db()->prepare('INSERT INTO lieux (nom, description, date_debut, date_fin, actif, discover_eu, infopack_url) VALUES (?, ?, ?, ?, ?, ?, ?)')->execute($v);
     return (int) demandes_db()->lastInsertId();
+}
+
+/** Adresse web http(s) valide, sinon chaîne vide (lien d'info pack, d'offre…). */
+function demandes_url_web(string $u): string
+{
+    $u = mb_substr(trim($u), 0, 500);
+    return preg_match('#^https?://[^\s<>"]+$#i', $u) && filter_var($u, FILTER_VALIDATE_URL) ? $u : '';
+}
+
+/**
+ * Destinataires des notifications d'une démarche faite par le public :
+ * la personne référente si la demande est attribuée, sinon l'adresse générale (DEMANDES_NOTIF_EMAILS).
+ */
+function demandes_destinataires_notif(array $d): array
+{
+    $ref = mb_strtolower(trim((string) ($d['suivi_par'] ?? '')));
+    return filter_var($ref, FILTER_VALIDATE_EMAIL) ? [$ref] : demandes_destinataires_equipe();
 }
 
 /** Documents demandés à toutes les candidatures d'un projet de mobilité (clé de fichier « lieu<id> »). */
@@ -907,9 +930,12 @@ function demandes_mails_creation(array $d, ?string $jeton): void
             'Pour toute précision, répondez simplement à ce mail.',
         ]);
     } else {
-        $lieu = $d['type'] === 'mobilite' ? (demandes_lieu((int) ($d['donnees']['lieu_id'] ?? 0))['nom'] ?? '') : '';
+        $lieuL = $d['type'] === 'mobilite' ? demandes_lieu((int) ($d['donnees']['lieu_id'] ?? 0)) : null;
+        $lieu = (string) ($lieuL['nom'] ?? '');
+        $infopack = (string) ($lieuL['infopack_url'] ?? '');
         $err = demandes_mail($d['email'], 'Votre candidature a bien été reçue — Wipsee', 'Merci ' . $d['prenom'] . ' !', [
-            'Nous avons bien reçu votre ' . $e(mb_strtolower($t['titre'])) . ($lieu !== '' ? ' pour le projet <strong>' . $e($lieu) . '</strong>' : '') . '.',
+            'Nous avons bien reçu votre ' . $e(mb_strtolower($t['titre'])) . ($lieu !== '' ? ' pour le projet <strong>' . $e($lieu) . '</strong>' : '') . '.'
+                . ($infopack !== '' ? ' Pour (re)lire l’info pack du projet : <a href="' . $e($infopack) . '">' . $e($infopack) . '</a>.' : ''),
             'L’équipe va vérifier vos informations. Vous recevrez ensuite un mail pour déposer vos pièces justificatives.',
             'Vous pouvez suivre l’avancement de votre dossier à tout moment avec votre lien personnel ci-dessous. <strong>Gardez ce mail</strong> : ce lien est privé, ne le partagez pas.',
         ], ['Suivre ma candidature', demandes_url_suivi((string) $jeton)]);
@@ -928,7 +954,12 @@ function demandes_mails_creation(array $d, ?string $jeton): void
     } elseif ($d['type'] === 'mobilite') {
         $resume[] = 'Projet : ' . $e(demandes_lieu((int) ($d['donnees']['lieu_id'] ?? 0))['nom'] ?? '?');
     }
-    demandes_mail(demandes_destinataires_equipe(), 'Nouvelle ' . ($d['type'] === 'rdv' ? 'demande de RDV' : 'candidature ' . mb_strtolower($t['court'])) . ' : ' . demandes_nom_complet($d), $t['titre'], $resume, ['Ouvrir la demande sur le portail', $lien], $d['email']);
+    if (($d['donnees']['offre_publiee'] ?? '') !== '') {
+        $resume[] = 'Suite à une offre publiée : ' . (($d['donnees']['offre_publiee'] ?? '') === 'oui' ? 'oui' . (($d['donnees']['offre_reference'] ?? '') !== '' ? ' — ' . $e($d['donnees']['offre_reference']) : '') : 'non');
+    }
+    $dest = demandes_destinataires_notif($d);
+    $err = demandes_mail($dest, 'Nouvelle ' . ($d['type'] === 'rdv' ? 'demande de RDV' : 'candidature ' . mb_strtolower($t['court'])) . ' : ' . demandes_nom_complet($d), $t['titre'], $resume, ['Ouvrir la demande sur le portail', $lien], $d['email']);
+    demandes_historique_ajouter((int) $d['id'], 'système', 'mail', $err === null ? 'Équipe prévenue (' . implode(', ', $dest) . ')' : 'Notification NON envoyée à ' . implode(', ', $dest) . ' : ' . $err);
 }
 
 // ── Pages publiques : gabarit ────────────────────────────────
