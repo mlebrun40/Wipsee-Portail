@@ -10,7 +10,7 @@
 //  volontairement non modifiables depuis l'interface : impossible de s'enfermer dehors).
 //
 //  Permissions des modules : réglées dans /admin/acces.php (data/acl.json) ; sans réglage, valeurs de
-//  config.php (DOCS_EDITEURS_ROLES, NEWSLETTERS_*_ROLES, BADGES_GESTION_ROLES).
+//  config.php (DOCS_EDITEURS_ROLES, NEWSLETTERS_*_ROLES, BADGES_GESTION_ROLES, DEMANDES_GESTION_ROLES).
 //  Les tuiles de la grille et les entrées de la barre portent leur propre règle de visibilité.
 // ============================================================
 
@@ -43,6 +43,11 @@ function acl_permissions(): array
             'module' => 'Badges', 'libelle' => 'Gérer les badges numériques',
             'aide'   => 'Voir l’onglet Badges : catalogue, attribution, historique, révocation.',
             'defaut' => $liste(defined('BADGES_GESTION_ROLES') ? BADGES_GESTION_ROLES : ['groupe:administration', 'groupe:coordinateurs']),
+        ],
+        'demandes.traiter' => [
+            'module' => 'Demandes du public', 'libelle' => 'Traiter les demandes de RDV et les candidatures',
+            'aide'   => 'Voir l’onglet Demandes : demandes de rendez-vous et candidatures reçues par les pages publiques /rdv/ et /candidature/, documents déposés, réponses par mail, export, projets de mobilité.',
+            'defaut' => $liste(defined('DEMANDES_GESTION_ROLES') ? DEMANDES_GESTION_ROLES : ['groupe:administration', 'groupe:coordinateurs']),
         ],
     ];
 }

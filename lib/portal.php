@@ -436,6 +436,7 @@ function portal_nav_integrees(): array
         'documents'    => ['label' => 'Documents',     'url' => '/docs/',              'actif' => 'docs',        'droit' => 'docs.lire'],
         'newsletters'  => ['label' => 'Newsletters',   'url' => '/newsletters/',       'actif' => 'newsletters', 'droit' => 'newsletters.contribuer'],
         'badges'       => ['label' => 'Badges',        'url' => '/badges/',            'actif' => 'badges',      'droit' => 'badges.gerer'],
+        'demandes'     => ['label' => 'Demandes',      'url' => '/demandes/',          'actif' => 'demandes',    'droit' => 'demandes.traiter'],
         'drive'        => ['label' => 'Google Drive',  'url' => 'https://drive.google.com/drive/shared-drives', 'actif' => '', 'droit' => null, 'new_tab' => true],
         'gmail'        => ['label' => 'Gmail',         'url' => 'https://mail.google.com/', 'actif' => '',      'droit' => null, 'new_tab' => true],
         'grille'       => ['label' => 'Gérer la grille', 'url' => '/admin/links.php',  'actif' => 'links',       'droit' => 'admin', 'verrou' => true],

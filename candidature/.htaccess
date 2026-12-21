@@ -1,0 +1,4 @@
+Options -Indexes
+RewriteEngine On
+# Lien privé de suivi : /candidature/suivi/<jeton>
+RewriteRule ^suivi/([a-f0-9]{40})/?$ suivi.php?j=$1 [L,QSA]
