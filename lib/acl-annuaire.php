@@ -3,8 +3,8 @@
 //  Droits d'accès — lecture de l'annuaire Keycloak (page /admin/acces.php)
 //
 //  Avec le client « portail-wipsee-annuaire » (lecture seule : view-users + query-groups) :
-//  groupes (→ rôles groupe:<slug>, même règle que la synchro Google), personnes, unité organisationnelle
-//  (attribut google_org_unit → ou:<slug>), administrateur Google (google_is_admin → admin, google-admin).
+//  groupes (noms lisibles des rôles groupe:<slug>, même règle que la synchro Google), personnes et leurs
+//  rôles effectifs du royaume (groupe:*, ou:*, admin… = exactement ceux de leur jeton de connexion).
 //  Sert à proposer les groupes, à lister « qui a ce droit » et à « voir le portail comme » une personne.
 //  Cache 1 h : data/acl-annuaire.json (repli sur le cache si Keycloak ne répond pas).
 // ============================================================
@@ -34,48 +34,35 @@ function acl_annuaire(bool $forcer = false, ?string &$erreur = null): array
     }
     try {
         [$admin, $h] = nl_keycloak_admin();
-        $groupes = [];
-        $aplat = function (array $liste) use (&$aplat, &$groupes) {
+        // Groupes (noms lisibles) : rôle groupe:<slug> → nom du groupe
+        $tableGroupes = [];
+        $aplat = function (array $liste) use (&$aplat, &$tableGroupes) {
             foreach ($liste as $g) {
-                $groupes[] = $g;
+                $tableGroupes['groupe:' . acl_slug((string) $g['name'])] = (string) $g['name'];
                 if (!empty($g['subGroups'])) {
                     $aplat($g['subGroups']);
                 }
             }
         };
         $aplat(nl_http('GET', $admin . '/groups?max=1000&briefRepresentation=true', null, $h));
+        // Personnes + rôles effectifs du royaume (exactement ceux du jeton de connexion : groupe:*, ou:*, admin…)
         $personnes = [];
-        foreach (nl_http('GET', $admin . '/users?max=2000&briefRepresentation=false', null, $h, 25) as $u) {
+        foreach (nl_http('GET', $admin . '/users?max=2000&briefRepresentation=true', null, $h, 25) as $u) {
             $email = mb_strtolower(trim((string) ($u['email'] ?? '')));
             if ($email === '' || empty($u['enabled'])) {
                 continue;
             }
-            $roles = [];
-            $ou = (string) ($u['attributes']['google_org_unit'][0] ?? '');
-            if ($ou !== '' && $ou !== '/') {
-                $roles[] = 'ou:' . acl_slug(ltrim($ou, '/'));
-            }
-            if (($u['attributes']['google_is_admin'][0] ?? '') === 'true') {
-                array_push($roles, 'admin', 'google-admin');
-            }
+            $roles = array_values(array_filter(
+                array_map(fn ($r) => (string) ($r['name'] ?? ''), nl_http('GET', $admin . '/users/' . rawurlencode($u['id']) . '/role-mappings/realm/composite', null, $h)),
+                fn ($r) => $r !== '' && $r !== 'offline_access' && $r !== 'uma_authorization' && !str_starts_with($r, 'default-roles-')
+            ));
+            sort($roles);
             $personnes[$email] = [
                 'email'   => $email,
                 'nom'     => trim(($u['firstName'] ?? '') . ' ' . ($u['lastName'] ?? '')) ?: $email,
                 'roles'   => $roles,
-                'groupes' => [],
+                'groupes' => array_values(array_filter(array_map(fn ($r) => $tableGroupes[$r] ?? null, $roles))),
             ];
-        }
-        $tableGroupes = [];
-        foreach ($groupes as $g) {
-            $role = 'groupe:' . acl_slug((string) $g['name']);
-            $tableGroupes[$role] = (string) $g['name'];
-            foreach (nl_http('GET', $admin . '/groups/' . rawurlencode($g['id']) . '/members?max=2000&briefRepresentation=true', null, $h) as $m) {
-                $email = mb_strtolower(trim((string) ($m['email'] ?? '')));
-                if (isset($personnes[$email])) {
-                    $personnes[$email]['roles'][] = $role;
-                    $personnes[$email]['groupes'][] = (string) $g['name'];
-                }
-            }
         }
         ksort($tableGroupes);
         uasort($personnes, fn ($a, $b) => strcoll($a['nom'], $b['nom']));
