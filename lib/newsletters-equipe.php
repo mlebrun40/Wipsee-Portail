@@ -445,11 +445,17 @@ function nl_contenu_pour_generation(array $edition): array
 }
 
 /** Projets qui ont du contenu mais aucune photo (la photo est obligatoire pour la WIPS'NEWS). */
+/** Projets de rubrique (agenda, à venir, en bref, édito) : pas d'article, donc pas de photo exigée. */
+function nl_projet_sans_photo_permis(string $nom): bool
+{
+    return (bool) preg_match('/^\s*(agenda|[àa] venir|en bref|[ée]dito|brèves?|breves?)\b/iu', $nom);
+}
+
 function nl_projets_sans_photo(int $editionId): array
 {
     $r = [];
     foreach (nl_projets($editionId) as $p) {
-        if ($p['elements'] && !array_filter($p['elements'], fn ($x) => $x['type'] === 'photo')) {
+        if ($p['elements'] && !nl_projet_sans_photo_permis($p['nom']) && !array_filter($p['elements'], fn ($x) => $x['type'] === 'photo')) {
             $r[] = $p['nom'];
         }
     }
