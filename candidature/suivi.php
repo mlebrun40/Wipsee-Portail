@@ -20,7 +20,7 @@ if (!$d || !demandes_est_candidature($d['type'])) {
 
 $alerte = '';
 $succes = isset($_GET['nouveau']) ? 'Votre candidature est envoyée. Un mail avec ce lien de suivi vient de vous être adressé : gardez-le précieusement.' : '';
-$depotOuvert = in_array($d['statut'], ['documents', 'documents_recus'], true);
+$depotOuvert = in_array($d['statut'], ['documents', 'documents_recus', 'acceptee'], true);
 $erreurs = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -141,8 +141,10 @@ demandes_public_debut('Suivi de ma candidature', 'candidature');
   <?php endif; ?>
 
   <?php if ($depotOuvert): $attendues = demandes_pieces_attendues($d); ?>
+  <?php if ($d['statut'] === 'acceptee' && !array_filter($attendues, fn ($p) => !$p['fichier'])): ?>
+  <?php else: ?>
   <section class="wip-card wp-dem-bloc" id="pieces">
-    <h2 class="wp-dem-bloc__titre">Étape 2 · Vos pièces justificatives</h2>
+    <h2 class="wp-dem-bloc__titre"><?= $d['statut'] === 'acceptee' ? 'Documents à déposer' : 'Étape 2 · Vos pièces justificatives' ?></h2>
     <p class="wp-dem-texte">Formats acceptés : PDF, PNG ou JPG, 10 Mo maximum par document. Vous pouvez les déposer en plusieurs fois.</p>
     <form method="post" enctype="multipart/form-data" action="/candidature/suivi/<?= htmlspecialchars($jeton) ?>" class="wp-dem-pieces">
       <input type="hidden" name="jf" value="<?= htmlspecialchars(demandes_jeton_formulaire()) ?>">
@@ -158,7 +160,7 @@ demandes_public_debut('Suivi de ma candidature', 'candidature');
         <label class="wp-dem-piece__nom" for="p_<?= $cle ?>"><?= htmlspecialchars($p['libelle']) ?><?= $p['obligatoire'] ? ' <span class="wp-dem-req">*</span>' : ' <span class="wp-dem-facultatif">(facultatif)</span>' ?></label>
         <?php if ($p['aide'] !== ''): ?><p class="wip-field__hint"><?= htmlspecialchars($p['aide']) ?></p><?php endif; ?>
         <?php if ($p['fichier']): ?>
-        <p class="wp-dem-piece__recu">✓ Reçu : <?= htmlspecialchars($p['fichier']['nom_original']) ?> (<?= htmlspecialchars(demandes_date_fr($p['fichier']['depose_le'])) ?>)<?= $d['statut'] !== 'acceptee' ? ' — vous pouvez le remplacer' : '' ?></p>
+        <p class="wp-dem-piece__recu">✓ Reçu : <?= htmlspecialchars($p['fichier']['nom_original']) ?> (<?= htmlspecialchars(demandes_date_fr($p['fichier']['depose_le'])) ?>)<?= ' — vous pouvez le remplacer' ?></p>
         <?php endif; ?>
         <input class="wip-input" type="file" id="p_<?= $cle ?>" name="p_<?= $cle ?>" accept="application/pdf,image/png,image/jpeg,.pdf,.png,.jpg,.jpeg">
         <?php if (isset($erreurs[$cle])): ?><p class="wp-dem-erreur"><?= htmlspecialchars($erreurs[$cle]) ?></p><?php endif; ?>
@@ -167,6 +169,7 @@ demandes_public_debut('Suivi de ma candidature', 'candidature');
       <div class="wp-dem-envoi"><button type="submit" class="wip-btn wip-btn--primary">Envoyer les documents</button></div>
     </form>
   </section>
+  <?php endif; ?>
   <?php endif; ?>
 
   <details class="wip-card wp-dem-bloc wp-dem-recap">

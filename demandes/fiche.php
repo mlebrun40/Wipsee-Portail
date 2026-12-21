@@ -251,11 +251,11 @@ portal_render_head(demandes_nom_complet($d) . ' — ' . $t['court']);
           <?php endforeach; ?>
           <?php foreach ($attendues as $cle => $p): ?>
           <li class="<?= $p['fichier'] ? 'is-recu' : ($p['obligatoire'] ? 'is-manquant' : '') ?>">
-            <span class="wp-dem-docs__nom"><?= $e($p['libelle']) ?><?= $p['obligatoire'] ? '' : ' <small>(facultatif)</small>' ?><?= str_starts_with($cle, 'sup') ? ' <small>(demandé en plus)</small>' : '' ?></span>
+            <span class="wp-dem-docs__nom"><?= $e($p['libelle']) ?><?= $p['obligatoire'] ? '' : ' <small>(facultatif)</small>' ?><?= str_starts_with($cle, 'sup') ? ' <small>(demandé en plus)</small>' : (str_starts_with($cle, 'lieu') ? ' <small>(demandé pour le projet)</small>' : '') ?></span>
             <?php if ($p['fichier']): ?>
               <a href="/demandes/fichier.php?id=<?= (int) $p['fichier']['id'] ?>" target="_blank" rel="noopener"><?= $e($p['fichier']['nom_original']) ?></a> <small><?= $e(demandes_date_fr($p['fichier']['depose_le'])) ?></small>
             <?php else: ?>
-              <span class="wp-badges-sous"><?= in_array($d['statut'], ['documents', 'documents_recus'], true) ? 'pas encore déposé' : ($d['statut'] === 'recue' ? 'demandé à l’étape 2' : 'non fourni') ?></span>
+              <span class="wp-badges-sous"><?= in_array($d['statut'], ['documents', 'documents_recus', 'acceptee'], true) ? 'pas encore déposé' : ($d['statut'] === 'recue' ? 'demandé à l’étape 2' : 'non fourni') ?></span>
             <?php endif; ?>
             <?php if (str_starts_with($cle, 'sup')): ?>
               <?= $form('retirer_piece', '<input type="hidden" name="piece" value="' . (int) substr($cle, 3) . '"><button class="wp-dem-lien-btn" type="submit">retirer</button>', ' class="wp-dem-inline" data-confirmer="Retirer ce document de la liste demandée (et le fichier déposé, s’il existe) ?"') ?>
@@ -263,9 +263,12 @@ portal_render_head(demandes_nom_complet($d) . ' — ' . $t['court']);
           </li>
           <?php endforeach; ?>
         </ul>
-        <?php if (in_array($d['statut'], ['documents', 'documents_recus', 'recue'], true)): ?>
+        <?php if ($d['type'] === 'mobilite' && ($lieuFiche = demandes_lieu((int) ($d['donnees']['lieu_id'] ?? 0)))): ?>
+        <p class="wp-dem-texte" style="font-size:14px;"><a href="/demandes/lieux.php?modifier=<?= (int) $lieuFiche['id'] ?>#docs">Documents demandés à toutes les candidatures du projet « <?= $e($lieuFiche['nom']) ?> » →</a></p>
+        <?php endif; ?>
+        <?php if ($d['statut'] !== 'refusee'): ?>
         <details class="wp-dem-action-sup">
-          <summary>+ Demander un autre document</summary>
+          <summary>+ Demander un document à <?= $e($d['prenom']) ?></summary>
           <?= $form('piece', '<div class="wip-field"><label class="wip-field__label" for="pn">Document demandé</label><input class="wip-input" id="pn" name="nom" required maxlength="150" placeholder="Ex. : attestation de scolarité"></div>'
               . '<div class="wip-field"><label class="wip-field__label" for="pd">Précisions (facultatif, envoyées à la personne)</label><textarea class="wip-textarea" id="pd" name="texte" rows="2"></textarea></div>'
               . '<button class="wip-btn wip-btn--secondary wip-btn--sm" type="submit">Demander par mail</button>') ?>

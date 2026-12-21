@@ -19,6 +19,55 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             demandes_lieu_enregistrer($_POST);
             demandes_flash('Projet « ' . trim((string) $_POST['nom']) . ' » enregistré.');
         }
+    } elseif (($_POST['action'] ?? '') === 'doc_ajouter') {
+        $l = demandes_lieu((int) ($_POST['lieu'] ?? 0));
+        $nom = mb_substr(trim((string) ($_POST['doc_nom'] ?? '')), 0, 150);
+        $desc = mb_substr(trim(str_replace("\r\n", "\n", (string) ($_POST['doc_description'] ?? ''))), 0, 2000);
+        $oblig = !empty($_POST['doc_obligatoire']);
+        if (!$l || $nom === '') {
+            demandes_flash('Indiquez le nom du document.');
+        } else {
+            demandes_db()->prepare('INSERT INTO lieux_documents (lieu_id, nom, description, obligatoire, cree_le, cree_par) VALUES (?, ?, ?, ?, ?, ?)')
+                ->execute([(int) $l['id'], $nom, $desc, $oblig ? 1 : 0, demandes_maintenant(), demandes_auteur($user)]);
+            $prevenus = 0;
+            $echecs = 0;
+            foreach (demandes_candidatures_lieu((int) $l['id']) as $d) {
+                if (!in_array($d['statut'], ['documents', 'documents_recus'], true)) {
+                    continue;   // les autres le verront à l'ouverture du dépôt
+                }
+                if ($oblig && $d['statut'] === 'documents_recus') {
+                    demandes_maj((int) $d['id'], ['statut' => 'documents']);
+                }
+                demandes_historique_ajouter((int) $d['id'], demandes_auteur($user), 'piece', 'Document demandé pour tout le projet « ' . $l['nom'] . ' » : ' . $nom . ($oblig ? '' : ' (facultatif)'), true);
+                if (!empty($_POST['doc_prevenir'])) {
+                    $e = fn ($x) => htmlspecialchars((string) $x, ENT_QUOTES, 'UTF-8');
+                    $err = demandes_mail($d['email'], 'Document demandé : ' . $nom . ' — Wipsee', 'Un document à déposer', [
+                        'Bonjour ' . $e($d['prenom']) . ',',
+                        'Pour le projet <strong>' . $e($l['nom']) . '</strong>, l’équipe demande à chaque participant·e le document suivant : <strong>' . $e($nom) . '</strong>' . ($oblig ? '' : ' (facultatif)') . '.' . ($desc !== '' ? '<br>' . nl2br($e($desc)) : ''),
+                        'Déposez-le sur votre page de suivi (PDF, PNG ou JPG).',
+                    ], ['Déposer le document', demandes_url_suivi(demandes_jeton($d))], filter_var($user['email'] ?? '', FILTER_VALIDATE_EMAIL) ? $user['email'] : null);
+                    demandes_historique_ajouter((int) $d['id'], 'système', 'mail', $err === null ? 'Demande du document « ' . $nom . ' » envoyée à ' . $d['email'] : 'Demande du document « ' . $nom . ' » NON envoyée : ' . $err);
+                    $err === null ? $prevenus++ : $echecs++;
+                }
+            }
+            demandes_flash('Document « ' . $nom . ' » ajouté au projet.' . ($prevenus ? ' ' . $prevenus . ' candidat·e' . ($prevenus > 1 ? 's' : '') . ' prévenu·e' . ($prevenus > 1 ? 's' : '') . ' par mail.' : '') . ($echecs ? ' ATTENTION : ' . $echecs . ' mail(s) non envoyé(s).' : ''));
+            header('Location: /demandes/lieux.php?modifier=' . (int) $l['id'] . '#docs');
+            exit;
+        }
+    } elseif (($_POST['action'] ?? '') === 'doc_retirer') {
+        $st = demandes_db()->prepare('SELECT * FROM lieux_documents WHERE id = ?');
+        $st->execute([(int) ($_POST['doc'] ?? 0)]);
+        if ($doc = $st->fetch()) {
+            $cle = 'lieu' . $doc['id'];
+            foreach (demandes_db()->query('SELECT * FROM fichiers WHERE cle = ' . demandes_db()->quote($cle))->fetchAll() as $f) {
+                @unlink(demandes_dir('fichiers') . '/' . $f['chemin']);
+            }
+            demandes_db()->prepare('DELETE FROM fichiers WHERE cle = ?')->execute([$cle]);
+            demandes_db()->prepare('DELETE FROM lieux_documents WHERE id = ?')->execute([(int) $doc['id']]);
+            demandes_flash('Document « ' . $doc['nom'] . ' » retiré du projet (et les fichiers déposés pour lui).');
+            header('Location: /demandes/lieux.php?modifier=' . (int) $doc['lieu_id'] . '#docs');
+            exit;
+        }
     } elseif (($_POST['action'] ?? '') === 'supprimer') {
         $l = demandes_lieu((int) ($_POST['lieu'] ?? 0));
         if ($l && demandes_lieu_utilise((int) $l['id']) === 0) {
@@ -58,12 +107,13 @@ portal_render_head('Projets de mobilité');
       <?php else: ?>
       <div class="wip-table-wrap">
         <table class="wip-table wip-table--zebra">
-          <thead><tr><th>Projet</th><th>Dates</th><th>Candidatures</th><th>État</th><th><span class="wip-sr-only">Actions</span></th></tr></thead>
+          <thead><tr><th>Projet</th><th>Dates</th><th>Documents du projet</th><th>Candidatures</th><th>État</th><th><span class="wip-sr-only">Actions</span></th></tr></thead>
           <tbody>
           <?php foreach ($lieux as $l): $n = demandes_lieu_utilise((int) $l['id']); ?>
             <tr>
               <td><strong><?= $e($l['nom']) ?></strong><?= $l['discover_eu'] ? ' <span class="wip-badge wip-badge--info">Discover EU</span>' : '' ?><?php if ($l['description'] !== ''): ?><br><span class="wp-badges-sous"><?= $e(mb_strimwidth($l['description'], 0, 140, '…')) ?></span><?php endif; ?></td>
               <td class="wp-dem-nowrap"><?= $e(trim(demandes_date_fr($l['date_debut']) . ($l['date_fin'] ? ' → ' . demandes_date_fr($l['date_fin']) : ''))) ?: '—' ?></td>
+              <td><?php $docs = demandes_lieu_documents((int) $l['id']); ?><?= $docs ? $e(implode(', ', array_column($docs, 'nom'))) : '<span class="wp-badges-sous">—</span>' ?></td>
               <td><?= $n ? '<a href="/demandes/?g=candidatures&amp;lieu=' . (int) $l['id'] . '">' . $n . '</a>' : '0' ?></td>
               <td><span class="wip-badge wip-badge--<?= $l['actif'] ? 'succes' : 'neutre' ?>"><?= $l['actif'] ? 'Ouvert' : 'Fermé' ?></span></td>
               <td class="wp-dem-nowrap">
@@ -99,6 +149,30 @@ portal_render_head('Projets de mobilité');
           <?php if ($edit): ?><a class="wip-btn wip-btn--tertiary wip-btn--sm" href="/demandes/lieux.php">Annuler</a><?php endif; ?>
         </div>
       </form>
+      <?php if ($edit): $docs = demandes_lieu_documents((int) $edit['id']); ?>
+      <section class="wip-card wp-dem-bloc" id="docs">
+        <h2 class="wp-dem-bloc__titre">Documents demandés pour ce projet</h2>
+        <p class="wp-dem-texte">En plus des pièces habituelles (identité, assurance…), demandés à <strong>chaque candidature</strong> de « <?= $e($edit['nom']) ?> » à l’étape 2.</p>
+        <?php if ($docs): ?>
+        <ul class="wp-dem-docs">
+          <?php foreach ($docs as $doc): ?>
+          <li><span class="wp-dem-docs__nom"><?= $e($doc['nom']) ?><?= $doc['obligatoire'] ? '' : ' <small>(facultatif)</small>' ?><?php if ($doc['description'] !== ''): ?><br><small><?= $e($doc['description']) ?></small><?php endif; ?></span>
+            <form method="post" class="wp-dem-inline" data-confirmer="Retirer ce document du projet ? Les fichiers déjà déposés pour lui seront supprimés."><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="doc" value="<?= (int) $doc['id'] ?>"><button class="wp-dem-lien-btn wp-dem-danger" name="action" value="doc_retirer">retirer</button></form></li>
+          <?php endforeach; ?>
+        </ul>
+        <?php endif; ?>
+        <form method="post" class="wp-dem-pile" action="/demandes/lieux.php">
+          <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
+          <input type="hidden" name="action" value="doc_ajouter">
+          <input type="hidden" name="lieu" value="<?= (int) $edit['id'] ?>">
+          <div class="wip-field"><label class="wip-field__label" for="dn">Document</label><input class="wip-input" id="dn" name="doc_nom" required maxlength="150" placeholder="Ex. : certificat médical, autorisation parentale signée…"></div>
+          <div class="wip-field"><label class="wip-field__label" for="dd">Précisions (affichées aux candidat·es)</label><textarea class="wip-textarea" id="dd" name="doc_description" rows="2" placeholder="Modèle à télécharger, date limite…"></textarea></div>
+          <label class="wip-checkbox"><input type="checkbox" name="doc_obligatoire" value="1" checked> <span>Obligatoire</span></label>
+          <label class="wip-checkbox"><input type="checkbox" name="doc_prevenir" value="1" checked> <span>Prévenir par mail les candidat·es dont le dépôt est déjà ouvert</span></label>
+          <button class="wip-btn wip-btn--primary wip-btn--sm" type="submit">Ajouter le document</button>
+        </form>
+      </section>
+      <?php endif; ?>
     </aside>
   </div>
 </main>

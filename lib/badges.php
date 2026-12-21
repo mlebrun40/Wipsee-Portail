@@ -592,7 +592,7 @@ function badges_public_debut(string $titre, string $description = ''): void
     }
     portal_render_head($titre, $extra);
     echo '<body class="wp-badge-public">';
-    echo '<header class="wp-badge-public__head"><a href="https://maison-europe-wipsee.fr/"><img src="' . htmlspecialchars(APP_LOGO_HORIZONTAL) . '" alt="' . htmlspecialchars(BADGES_EMETTEUR) . '"></a></header>';
+    echo '<header class="wp-badge-public__head"><a href="https://maison-europe-wipsee.fr/"><img src="' . htmlspecialchars(portal_logo_horizontal()) . '" alt="' . htmlspecialchars(BADGES_EMETTEUR) . '"></a></header>';
     echo '<main class="wp-badge-public__main">';
 }
 

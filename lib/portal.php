@@ -250,10 +250,74 @@ function portal_load_links(): array
     return defined('PORTAL_LINKS') ? PORTAL_LINKS : [];
 }
 
-/** Tuiles de la grille visibles par cet utilisateur. */
+// ── Applications du portail (modules) ──
+//  Règle (21/12/2026) : chaque application ajoutée au portail va dans la GRILLE, pas dans la barre de navigation.
+//  Une tuile qui pointe vers un module n'est visible que pour qui a son droit (en plus de sa propre visibilité).
+//  À la première visite après l'ajout d'un module, sa tuile est ajoutée une fois à la grille
+//  (mémorisé dans data/modules-grille.json : une tuile retirée par un admin ne revient pas).
+
+function portal_modules(): array
+{
+    $t = fn (string $label, string $icon, string $desc) => ['categorie' => 'Outils internes Wipsee', 'label' => $label, 'icon' => $icon, 'color' => 'jaune', 'badge' => 'Portail', 'description' => $desc, 'new_tab' => false];
+    return [
+        'documents'   => ['chemin' => '/docs/',        'droit' => 'docs.lire',              'tuile' => $t('Base documentaire', 'book', 'Fiches pratiques et procédures internes')],
+        'newsletters' => ['chemin' => '/newsletters/', 'droit' => 'newsletters.contribuer', 'tuile' => $t('Newsletters', 'kanban', 'Déposer textes et photos pour la WIPS’NEWS du mois')],
+        'badges'      => ['chemin' => '/badges/',      'droit' => 'badges.gerer',           'tuile' => $t('Badges numériques', 'shield', 'Attribuer et vérifier les open badges Wipsee')],
+        'demandes'    => ['chemin' => '/demandes/',    'droit' => 'demandes.traiter',       'tuile' => $t('Demandes du public', 'users', 'Demandes de rendez-vous et candidatures (mobilité, stage, service civique, bénévolat)')],
+    ];
+}
+
+/** Module visé par l'adresse d'une tuile (chemin du portail, relatif ou absolu), sinon null. */
+function portal_module_de_url(string $url): ?string
+{
+    $hote = parse_url($url, PHP_URL_HOST);
+    if ($hote !== null && $hote !== parse_url(APP_URL, PHP_URL_HOST)) {
+        return null;
+    }
+    $chemin = (string) parse_url($url, PHP_URL_PATH);
+    foreach (portal_modules() as $cle => $m) {
+        if ($chemin === rtrim($m['chemin'], '/') || str_starts_with($chemin, $m['chemin'])) {
+            return $cle;
+        }
+    }
+    return null;
+}
+
+/** Ajoute une fois à la grille la tuile des modules qui n'y sont pas encore. */
+function portal_modules_dans_grille(): void
+{
+    $f = dirname(__DIR__) . '/data/modules-grille.json';
+    $faits = is_file($f) ? (json_decode((string) file_get_contents($f), true) ?: []) : [];
+    $manquants = array_diff(array_keys(portal_modules()), $faits);
+    if (!$manquants) {
+        return;
+    }
+    $links = portal_load_links();
+    $presents = array_filter(array_map(fn ($l) => portal_module_de_url((string) ($l['url'] ?? '')), $links));
+    $ajout = false;
+    foreach ($manquants as $cle) {
+        if (!in_array($cle, $presents, true)) {
+            $links[] = portal_modules()[$cle]['tuile'] + ['url' => portal_modules()[$cle]['chemin'], 'visible_pour' => 'tous'];
+            $ajout = true;
+        }
+        $faits[] = $cle;
+    }
+    if (!$ajout || portal_save_links($links)) {
+        @file_put_contents($f, json_encode(array_values(array_unique($faits))), LOCK_EX);
+    }
+}
+
+/** Tuiles de la grille visibles par cet utilisateur (visibilité de la tuile + droit du module visé). */
 function portal_links_visibles(array $user): array
 {
-    return array_values(array_filter(portal_load_links(), fn ($l) => acl_regle_ok(acl_regle_visibilite($l), $user)));
+    portal_modules_dans_grille();
+    return array_values(array_filter(portal_load_links(), function ($l) use ($user) {
+        $mod = portal_module_de_url((string) ($l['url'] ?? ''));
+        if ($mod !== null && !acl_autorise(portal_modules()[$mod]['droit'], $user)) {
+            return false;
+        }
+        return acl_regle_ok(acl_regle_visibilite($l), $user);
+    }));
 }
 
 function portal_save_links(array $links): bool
@@ -402,6 +466,12 @@ function portal_icon(string $name, int $size = 20): string
     return '<svg xmlns="http://www.w3.org/2000/svg" width="' . $size . '" height="' . $size . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
 }
 
+/** Logo horizontal à fond transparent (celui du design system a un fond blanc opaque). Servi par le portail. */
+function portal_logo_horizontal(bool $absolu = false): string
+{
+    return ($absolu ? rtrim(APP_URL, '/') : '') . '/assets/wipsee-logo-horizontal-transparent.png?v=' . rawurlencode(APP_VERSION);
+}
+
 function portal_render_head(string $title, string $extraHead = ''): void
 {
     $fullTitle = htmlspecialchars($title . ' — ' . APP_SHORT);
@@ -436,7 +506,6 @@ function portal_nav_integrees(): array
         'documents'    => ['label' => 'Documents',     'url' => '/docs/',              'actif' => 'docs',        'droit' => 'docs.lire'],
         'newsletters'  => ['label' => 'Newsletters',   'url' => '/newsletters/',       'actif' => 'newsletters', 'droit' => 'newsletters.contribuer'],
         'badges'       => ['label' => 'Badges',        'url' => '/badges/',            'actif' => 'badges',      'droit' => 'badges.gerer'],
-        'demandes'     => ['label' => 'Demandes',      'url' => '/demandes/',          'actif' => 'demandes',    'droit' => 'demandes.traiter'],
         'drive'        => ['label' => 'Google Drive',  'url' => 'https://drive.google.com/drive/shared-drives', 'actif' => '', 'droit' => null, 'new_tab' => true],
         'gmail'        => ['label' => 'Gmail',         'url' => 'https://mail.google.com/', 'actif' => '',      'droit' => null, 'new_tab' => true],
         'grille'       => ['label' => 'Gérer la grille', 'url' => '/admin/links.php',  'actif' => 'links',       'droit' => 'admin', 'verrou' => true],
@@ -531,7 +600,7 @@ function portal_render_header(array $user, string $active = 'home'): void
 {
     $isAdmin  = portal_is_admin($user);
     $ai       = portal_user_ai($user);
-    $logo     = htmlspecialchars(APP_LOGO_HORIZONTAL);
+    $logo     = htmlspecialchars(portal_logo_horizontal());
     $appName  = htmlspecialchars(APP_NAME);
     $fullName = htmlspecialchars(trim(($user['firstname'] ?? '') . ' ' . ($user['lastname'] ?? '')) ?: ($user['email'] ?? 'Membre'));
     $inits    = htmlspecialchars(portal_initials($user));

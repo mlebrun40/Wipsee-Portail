@@ -222,11 +222,13 @@ portal_render_head('Droits d’accès');
         <?php endforeach; ?>
         <?php foreach (portal_load_links() as $i => $l):
             $rl = acl_regle_visibilite($l);
-            $qui = acl_qui($rl, $annuaire); ?>
+            $mod = portal_module_de_url((string) ($l['url'] ?? ''));
+            $droitMod = $mod !== null ? portal_modules()[$mod]['droit'] : null;
+            $qui = array_values(array_filter(acl_qui($rl, $annuaire), fn ($p) => !$droitMod || acl_autorise($droitMod, acl_utilisateur_annuaire($p)))); ?>
         <tr>
           <td><span class="wip-badge wip-badge--info">Tuile</span> <a href="/admin/links.php?edit=<?= $i ?>#ajouter"><?= $e($l['label']) ?></a> <span class="wp-acl-petit"><?= $e($l['categorie']) ?></span></td>
-          <td style="font-size:14px;"><?= $e(acl_resume($rl)) ?></td>
-          <td><details class="wp-acl-qui"><summary><?= $rl['mode'] === 'tous' ? 'Toute l’équipe' : count($qui) ?></summary><p><?= $e($noms($qui)) ?></p></details></td>
+          <td style="font-size:14px;"><?= $e(acl_resume($rl) . ($droitMod ? ' + droit « ' . acl_permissions()[$droitMod]['libelle'] . ' »' : '')) ?></td>
+          <td><details class="wp-acl-qui"><summary><?= $rl['mode'] === 'tous' && !$droitMod ? 'Toute l’équipe' : count($qui) ?></summary><p><?= $e($noms($qui)) ?></p></details></td>
         </tr>
         <?php endforeach; ?>
       </tbody>

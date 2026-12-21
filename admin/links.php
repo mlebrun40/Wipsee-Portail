@@ -6,6 +6,7 @@
 require_once dirname(__DIR__) . '/lib/portal.php';
 
 $user = portal_require_admin('/admin/links.php');
+portal_modules_dans_grille();   // tuiles des applications du portail ajoutées une fois
 $csrf = portal_csrf_token('admin_links_csrf');
 
 $flash     = '';
@@ -367,7 +368,7 @@ portal_render_head('Gérer la grille d’applications');
                 <span style="color:var(--ink-subtle);">—</span>
                 <?php endif; ?>
               </td>
-              <td style="font-size:13px;"><?= htmlspecialchars(acl_resume(acl_regle_visibilite($l))) ?></td>
+              <td style="font-size:13px;"><?= htmlspecialchars(acl_resume(acl_regle_visibilite($l))) ?><?php if (($mod = portal_module_de_url((string) ($l['url'] ?? ''))) !== null): ?><br><span style="color:var(--ink-muted);">+ droit « <?= htmlspecialchars(acl_permissions()[portal_modules()[$mod]['droit']]['libelle']) ?> »</span><?php endif; ?></td>
               <td>
                 <div class="wp-actions-inline">
                   <?php if ($i > 0): ?>

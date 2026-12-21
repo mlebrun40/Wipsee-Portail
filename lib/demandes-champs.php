@@ -136,7 +136,7 @@ function demandes_sections(string $type, array $ctx = []): array
                 ['titre' => 'Votre demande', 'champs' => [
                     ['cle' => 'raison', 'label' => 'Raison de votre demande', 'type' => 'textarea', 'requis' => true, 'aide' => 'Expliquez en quelques lignes votre projet ou votre question.'],
                     ['cle' => 'mode_rdv', 'label' => 'Comment souhaitez-vous échanger ?', 'type' => 'radio', 'requis' => true, 'options' => [
-                        'visio' => 'Rendez-vous en visio', 'presentiel' => 'Rendez-vous en présentiel (Mont-de-Marsan)', 'telephone' => 'Seulement un appel téléphonique',
+                        'visio' => 'Rendez-vous en visio', 'presentiel' => 'Rendez-vous en présentiel (Pontonx-sur-l’Adour)', 'telephone' => 'Seulement un appel téléphonique',
                     ]],
                     ['cle' => 'attentes', 'label' => 'Vos attentes (au moins une)', 'type' => 'cases', 'requis' => true, 'options' => [
                         'etudier_etranger' => 'Étudier à l’étranger', 'mobilites_erasmus' => 'Participer à nos mobilités Erasmus+',

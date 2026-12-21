@@ -739,7 +739,7 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
   <main class="wp-login-panel">
     <div class="wp-login-box">
       <div class="wp-login-box__logo">
-        <img src="<?= htmlspecialchars(APP_LOGO_HORIZONTAL) ?>" alt="<?= htmlspecialchars(APP_NAME) ?>">
+        <img src="<?= htmlspecialchars(portal_logo_horizontal()) ?>" alt="<?= htmlspecialchars(APP_NAME) ?>">
       </div>
 
       <p class="wip-card__eyebrow" style="margin-bottom:8px;">Espace équipe · MDE40 Wipsee</p>

@@ -130,6 +130,15 @@ CREATE TABLE IF NOT EXISTS lieux (
   actif       INTEGER NOT NULL DEFAULT 1,
   discover_eu INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS lieux_documents (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  lieu_id     INTEGER NOT NULL REFERENCES lieux(id) ON DELETE CASCADE,
+  nom         TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  obligatoire INTEGER NOT NULL DEFAULT 1,
+  cree_le     TEXT NOT NULL,
+  cree_par    TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS envois (
   ip_hash TEXT NOT NULL,
   le      INTEGER NOT NULL
@@ -325,6 +334,27 @@ function demandes_lieu_enregistrer(array $l): int
     }
     demandes_db()->prepare('INSERT INTO lieux (nom, description, date_debut, date_fin, actif, discover_eu) VALUES (?, ?, ?, ?, ?, ?)')->execute($v);
     return (int) demandes_db()->lastInsertId();
+}
+
+/** Documents demandés à toutes les candidatures d'un projet de mobilité (clé de fichier « lieu<id> »). */
+function demandes_lieu_documents(int $lieuId): array
+{
+    $st = demandes_db()->prepare('SELECT * FROM lieux_documents WHERE lieu_id = ? ORDER BY id');
+    $st->execute([$lieuId]);
+    return $st->fetchAll();
+}
+
+/** Candidatures mobilité d'un projet. */
+function demandes_candidatures_lieu(int $lieuId): array
+{
+    $out = [];
+    foreach (demandes_db()->query("SELECT * FROM demandes WHERE type = 'mobilite' ORDER BY id")->fetchAll() as $r) {
+        $d = demandes_hydrater($r);
+        if ((int) ($d['donnees']['lieu_id'] ?? 0) === $lieuId) {
+            $out[] = $d;
+        }
+    }
+    return $out;
 }
 
 function demandes_lieu_utilise(int $id): int
@@ -631,6 +661,12 @@ function demandes_pieces_attendues(array $d): array
     foreach (demandes_documents_requis($d) as $cle => $oblig) {
         $out[$cle] = ['libelle' => $cat[$cle], 'obligatoire' => $oblig, 'aide' => '', 'fichier' => demandes_fichiers((int) $d['id'], $cle)[0] ?? null];
     }
+    if ($d['type'] === 'mobilite') {
+        foreach (demandes_lieu_documents((int) ($d['donnees']['lieu_id'] ?? 0)) as $p) {
+            $cle = 'lieu' . $p['id'];
+            $out[$cle] = ['libelle' => $p['nom'], 'obligatoire' => (bool) $p['obligatoire'], 'aide' => $p['description'], 'projet' => true, 'fichier' => demandes_fichiers((int) $d['id'], $cle)[0] ?? null];
+        }
+    }
     foreach (demandes_pieces_demandees((int) $d['id']) as $p) {
         $cle = 'sup' . $p['id'];
         $out[$cle] = ['libelle' => $p['nom'], 'obligatoire' => true, 'aide' => $p['description'], 'fichier' => demandes_fichiers((int) $d['id'], $cle)[0] ?? null];
@@ -901,7 +937,7 @@ function demandes_public_debut(string $titre, string $actif = ''): void
     header('X-Frame-Options: DENY');
     portal_render_head($titre, '  <meta name="robots" content="noindex">');
     echo '<body class="wp-badge-public wp-dem-public">';
-    echo '<header class="wp-dem-public__head"><a href="https://maison-europe-wipsee.fr/" class="wp-dem-public__logo"><img src="' . htmlspecialchars(APP_LOGO_HORIZONTAL) . '" alt="' . htmlspecialchars(DEMANDES_EMETTEUR) . '"></a>';
+    echo '<header class="wp-dem-public__head"><a href="https://maison-europe-wipsee.fr/" class="wp-dem-public__logo"><img src="' . htmlspecialchars(portal_logo_horizontal()) . '" alt="' . htmlspecialchars(DEMANDES_EMETTEUR) . '"></a>';
     echo '<nav class="wp-dem-public__nav" aria-label="Démarches">';
     foreach (['rdv' => ['/rdv/', 'Prendre rendez-vous'], 'candidature' => ['/candidature/', 'Candidater']] as $k => [$u, $l]) {
         echo '<a href="' . $u . '"' . ($k === $actif ? ' class="is-active" aria-current="page"' : '') . '>' . $l . '</a>';
