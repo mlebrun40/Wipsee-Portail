@@ -28,6 +28,16 @@ const NL_MOIS = [1 => 'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'ju
 
 // ── Droits ───────────────────────────────────────────────────
 
+/** Connexion + droit de contribuer (sinon page « accès réservé »). */
+function nl_require_acces(string $redirect): array
+{
+    $user = portal_require_auth($redirect);
+    if (!nl_peut_contribuer($user)) {
+        portal_acces_refuse($user, 'L’espace Newsletters');
+    }
+    return $user;
+}
+
 function nl_roles(array $user): array
 {
     return array_merge($user['roles'] ?? [], $user['groups'] ?? []);
@@ -38,11 +48,7 @@ function nl_peut_gerer(?array $user): bool
     if (!$user) {
         return false;
     }
-    if (portal_is_admin($user)) {
-        return true;
-    }
-    $roles = defined('NEWSLETTERS_GESTION_ROLES') ? NEWSLETTERS_GESTION_ROLES : ['groupe:administration'];
-    return count(array_intersect($roles, nl_roles($user))) > 0;
+    return acl_autorise('newsletters.gerer', $user);   // règle : /admin/acces.php (défaut NEWSLETTERS_GESTION_ROLES)
 }
 
 function nl_peut_contribuer(?array $user): bool
@@ -53,8 +59,7 @@ function nl_peut_contribuer(?array $user): bool
     if (nl_peut_gerer($user)) {
         return true;
     }
-    $roles = defined('NEWSLETTERS_CONTRIBUTEURS_ROLES') ? NEWSLETTERS_CONTRIBUTEURS_ROLES : [];
-    return $roles === [] || count(array_intersect($roles, nl_roles($user))) > 0;
+    return acl_autorise('newsletters.contribuer', $user);   // règle : /admin/acces.php
 }
 
 /** Peut-on ajouter dans cette édition ? (ouverte, ou gestionnaire tant qu'elle n'est pas envoyée) */

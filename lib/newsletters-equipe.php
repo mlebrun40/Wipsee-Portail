@@ -38,7 +38,8 @@ function nl_equipe(bool $forcer = false, ?string &$erreur = null): array
     }
 }
 
-function nl_equipe_keycloak(): array
+/** Accès en lecture à l'annuaire Keycloak (client portail-wipsee-annuaire) : [url admin du royaume, en-têtes]. */
+function nl_keycloak_admin(): array
 {
     $secret = defined('NEWSLETTERS_ANNUAIRE_SECRET') ? NEWSLETTERS_ANNUAIRE_SECRET : '';
     if ($secret === '') {
@@ -53,8 +54,12 @@ function nl_equipe_keycloak(): array
     if ($jeton === '') {
         throw new RuntimeException('jeton Keycloak refusé');
     }
-    $admin = str_replace('/realms/', '/admin/realms/', OIDC_ISSUER);
-    $h = ['Authorization: Bearer ' . $jeton];
+    return [str_replace('/realms/', '/admin/realms/', OIDC_ISSUER), ['Authorization: Bearer ' . $jeton]];
+}
+
+function nl_equipe_keycloak(): array
+{
+    [$admin, $h] = nl_keycloak_admin();
     $groupes = defined('NEWSLETTERS_EQUIPE_GROUPES') ? NEWSLETTERS_EQUIPE_GROUPES : ['Personnes travaillant chez Wipsee'];
     $membres = [];
     foreach ($groupes as $nomGroupe) {

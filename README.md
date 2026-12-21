@@ -1,4 +1,4 @@
-# Wipsee-Portail (v2.7.0)
+# Wipsee-Portail (v2.8.0)
 
 Portail associatif interne de la **Maison de l'Europe des Landes — Wipsee** (`https://portail.maison-europe-wipsee.fr`).
 
@@ -13,6 +13,7 @@ Portail associatif interne de la **Maison de l'Europe des Landes — Wipsee** (`
 - **Badges numériques** (`/badges/`) : catalogue, attribution par mail, image téléchargeable avec QR code, ajout à LinkedIn, page de vérification publique et révocation (équipes Administration et Coordination).
 - **Newsletters** (`/newsletters/`) : une édition par mois, organisée en projets ; chacun y dépose textes, photos et liens, l'équipe Administration assemble (aperçu à copier, impression/PDF, photos en ZIP). Mails à l'équipe (annonce, rappel automatique avant la date limite, relances individuelles) et génération de la WIPS'NEWS par l'IA via n8n (automatisations.maison-europe-wipsee.fr) : une photo obligatoire par article, mise en page compacte qui s'adapte (photos en ligne, en colonne ou en grille), texte entièrement modifiable à la main avant l'envoi.
 - **API JSON** (`/api/v1/`, description `GET /api/v1/openapi.json`) : toutes les actions des newsletters avec les droits de l'interface, jeton Keycloak en `Authorization: Bearer` — base du futur serveur MCP.
+- **Droits d'accès** (`/admin/acces.php`) : qui voit quoi — permissions des modules par groupe Google, unité ou personne, visibilité de chaque tuile et de chaque entrée de la barre de navigation (réglable dans « Gérer la grille »), et « Voir le portail comme » une personne.
 - **Profil utilisateur** (`/profile/`) et **journal des connexions** (`/admin/security.php`).
 
 ## Installation

@@ -24,6 +24,9 @@ if ($methode !== 'GET' && $mode !== 'jeton') {
     api_erreur(403, 'Les modifications passent par un jeton Bearer (la session du navigateur est en lecture seule sur l’API).');
 }
 $gerer = nl_peut_gerer($user);
+if (str_starts_with($chemin, '/newsletters/') && !nl_peut_contribuer($user)) {
+    api_erreur(403, 'Espace Newsletters non ouvert à ce compte (voir les droits d’accès du portail).');
+}
 $corps = $methode === 'GET' ? [] : api_corps();
 $m = [];
 $route = function (string $verbe, string $motif) use ($methode, $chemin, &$m): bool {
@@ -47,7 +50,7 @@ try {
     if ($route('GET', '/moi')) {
         api_repondre(200, [
             'email' => $user['email'], 'nom' => nl_nom($user), 'roles' => $user['roles'] ?? [], 'groupes' => $user['groups'] ?? [],
-            'droits' => ['admin' => portal_is_admin($user), 'newsletters_gerer' => $gerer, 'newsletters_contribuer' => nl_peut_contribuer($user), 'badges_gerer' => portal_peut_gerer_badges($user)],
+            'droits' => ['admin' => portal_is_admin($user)] + array_combine(array_keys(acl_permissions()), array_map(fn ($k) => acl_autorise($k, $user), array_keys(acl_permissions()))),
             'authentification' => $mode,
         ]);
     }

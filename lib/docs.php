@@ -47,11 +47,7 @@ function docs_peut_editer(?array $user): bool
     if (!$user) {
         return false;
     }
-    if (portal_is_admin($user)) {
-        return true;
-    }
-    $roles = defined('DOCS_EDITEURS_ROLES') ? DOCS_EDITEURS_ROLES : ['groupe:administration'];
-    return count(array_intersect($roles, array_merge($user['roles'] ?? [], $user['groups'] ?? []))) > 0;
+    return acl_autorise('docs.ecrire', $user);   // règle : /admin/acces.php (défaut DOCS_EDITEURS_ROLES)
 }
 
 function docs_peut_lire(?array $user, array $doc): bool
@@ -59,7 +55,10 @@ function docs_peut_lire(?array $user, array $doc): bool
     if (!$user) {
         return false;
     }
-    return ($doc['acces'] ?? 'equipe') === 'equipe' || docs_peut_editer($user);
+    if (docs_peut_editer($user)) {
+        return true;
+    }
+    return ($doc['acces'] ?? 'equipe') === 'equipe' && acl_autorise('docs.lire', $user);
 }
 
 // ── Lecture / écriture des fichiers ──────────────────────────

@@ -5,6 +5,7 @@
 // ============================================================
 
 require_once dirname(__DIR__) . '/config.php';
+require_once __DIR__ . '/acl.php';
 
 function portal_start_session(): void
 {
@@ -199,8 +200,7 @@ function portal_peut_gerer_badges(?array $user): bool
     if (portal_is_admin($user)) {
         return true;
     }
-    $roles = defined('BADGES_GESTION_ROLES') ? BADGES_GESTION_ROLES : ['groupe:administration', 'groupe:coordinateurs'];
-    return count(array_intersect($roles, array_merge($user['roles'] ?? [], $user['groups'] ?? []))) > 0;
+    return acl_autorise('badges.gerer', $user);   // règle : /admin/acces.php (défaut BADGES_GESTION_ROLES)
 }
 
 function portal_require_admin(string $redirect = '/admin/links.php'): array
@@ -250,6 +250,12 @@ function portal_load_links(): array
     return defined('PORTAL_LINKS') ? PORTAL_LINKS : [];
 }
 
+/** Tuiles de la grille visibles par cet utilisateur. */
+function portal_links_visibles(array $user): array
+{
+    return array_values(array_filter(portal_load_links(), fn ($l) => acl_regle_ok(acl_regle_visibilite($l), $user)));
+}
+
 function portal_save_links(array $links): bool
 {
     $file = portal_links_file();
@@ -259,6 +265,7 @@ function portal_save_links(array $links): bool
     }
     $clean = [];
     foreach (array_values($links) as $item) {
+        $vis = acl_regle_visibilite($item);
         $clean[] = [
             'categorie'   => trim((string) ($item['categorie'] ?? 'Applications')),
             'label'       => trim((string) ($item['label'] ?? '')),
@@ -268,6 +275,10 @@ function portal_save_links(array $links): bool
             'badge'       => trim((string) ($item['badge'] ?? '')),
             'description' => trim((string) ($item['description'] ?? '')),
             'new_tab'     => isset($item['new_tab']) ? (bool) $item['new_tab'] : true,
+            // visibilité de la tuile : tous | admins | roles (+ roles / emails)
+            'visible_pour' => $vis['mode'] === 'liste' ? 'roles' : $vis['mode'],
+            'roles'        => $vis['roles'] ?? [],
+            'emails'       => $vis['emails'] ?? [],
         ];
     }
     return file_put_contents(
@@ -413,6 +424,108 @@ function portal_render_head(string $title, string $extraHead = ''): void
 HTML;
 }
 
+// ── Barre de navigation (gérée dans /admin/links.php, stockée dans data/nav.json) ──
+//  Entrées « intégrées » (pages du portail : adresse fixe, droit minimal non contournable) + liens libres.
+//  visible_pour : 'tous' | 'admins' | 'roles' (+ roles: ['groupe:xxx', …]) ; affiche: false = masquée.
+
+/** Entrées intégrées, dans l'ordre par défaut. « droit » = condition minimale, toujours appliquée. */
+function portal_nav_integrees(): array
+{
+    return [
+        'applications' => ['label' => 'Applications',  'url' => '/',                   'actif' => 'home',        'droit' => null],
+        'documents'    => ['label' => 'Documents',     'url' => '/docs/',              'actif' => 'docs',        'droit' => 'docs.lire'],
+        'newsletters'  => ['label' => 'Newsletters',   'url' => '/newsletters/',       'actif' => 'newsletters', 'droit' => 'newsletters.contribuer'],
+        'badges'       => ['label' => 'Badges',        'url' => '/badges/',            'actif' => 'badges',      'droit' => 'badges.gerer'],
+        'drive'        => ['label' => 'Google Drive',  'url' => 'https://drive.google.com/drive/shared-drives', 'actif' => '', 'droit' => null, 'new_tab' => true],
+        'gmail'        => ['label' => 'Gmail',         'url' => 'https://mail.google.com/', 'actif' => '',      'droit' => null, 'new_tab' => true],
+        'grille'       => ['label' => 'Gérer la grille', 'url' => '/admin/links.php',  'actif' => 'links',       'droit' => 'admin', 'verrou' => true],
+        'acces'        => ['label' => 'Droits d’accès', 'url' => '/admin/acces.php',   'actif' => 'acces',       'droit' => 'admin'],
+        'connexions'   => ['label' => 'Connexions',    'url' => '/admin/security.php', 'actif' => 'security',    'droit' => 'admin'],
+    ];
+}
+
+function portal_nav_file(): string
+{
+    return dirname(__DIR__) . '/data/nav.json';
+}
+
+/** Barre complète : réglages enregistrés + entrées intégrées manquantes (ajoutées à leur place par défaut). */
+function portal_load_nav(): array
+{
+    $integ = portal_nav_integrees();
+    $saved = is_file(portal_nav_file()) ? json_decode((string) file_get_contents(portal_nav_file()), true) : null;
+    $out = [];
+    $vus = [];
+    foreach (is_array($saved) ? $saved : [] as $it) {
+        $cle = (string) ($it['cle'] ?? '');
+        if ($cle !== '' && !isset($integ[$cle])) {
+            continue;   // entrée intégrée disparue du code
+        }
+        if ($cle !== '') {
+            $vus[$cle] = true;
+        }
+        $out[] = portal_nav_normaliser($it);
+    }
+    $pos = 0;
+    foreach ($integ as $cle => $d) {
+        if (!isset($vus[$cle])) {
+            array_splice($out, min($pos, count($out)), 0, [portal_nav_normaliser(['cle' => $cle])]);
+        }
+        $pos++;
+    }
+    return $out;
+}
+
+function portal_nav_normaliser(array $it): array
+{
+    $integ = portal_nav_integrees();
+    $cle = (string) ($it['cle'] ?? '');
+    $d = $integ[$cle] ?? null;
+    $vp = in_array($it['visible_pour'] ?? 'tous', ['tous', 'admins', 'roles'], true) ? ($it['visible_pour'] ?? 'tous') : 'tous';
+    $roles = array_values(array_filter(array_map(fn ($r) => mb_strtolower(trim((string) $r)), (array) ($it['roles'] ?? [])), fn ($r) => $r !== ''));
+    $emails = array_values(array_filter(array_map(fn ($r) => mb_strtolower(trim((string) $r)), (array) ($it['emails'] ?? [])), fn ($r) => filter_var($r, FILTER_VALIDATE_EMAIL)));
+    $r = [
+        'cle'          => $d ? $cle : '',
+        'label'        => mb_substr(trim((string) ($it['label'] ?? '')), 0, 40) ?: ($d['label'] ?? 'Lien'),
+        'url'          => $d ? $d['url'] : trim((string) ($it['url'] ?? '')),
+        'new_tab'      => $d ? !empty($d['new_tab']) : (bool) ($it['new_tab'] ?? true),
+        'affiche'      => !empty($d['verrou']) ? true : (bool) ($it['affiche'] ?? true),
+        'visible_pour' => $vp === 'roles' && !$roles && !$emails ? 'tous' : $vp,
+        'roles'        => $roles,
+        'emails'       => $emails,
+    ];
+    return $r;
+}
+
+function portal_save_nav(array $items): bool
+{
+    $file = portal_nav_file();
+    if (!is_dir(dirname($file))) {
+        @mkdir(dirname($file), 0750, true);
+    }
+    $clean = array_map(function ($it) {
+        $n = portal_nav_normaliser($it);
+        if ($n['cle'] !== '') {
+            unset($n['url'], $n['new_tab']);   // adresse fixée par le code
+        }
+        return $n;
+    }, array_values($items));
+    return file_put_contents($file, json_encode($clean, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX) !== false;
+}
+
+/** L'entrée est-elle visible pour cet utilisateur ? (droit minimal intégré + réglage de visibilité) */
+function portal_nav_visible(array $it, array $user): bool
+{
+    $d = portal_nav_integrees()[$it['cle']] ?? null;
+    if ($d && $d['droit'] === 'admin' && !portal_is_admin($user)) {
+        return false;
+    }
+    if ($d && $d['droit'] && $d['droit'] !== 'admin' && !acl_autorise($d['droit'], $user)) {
+        return false;   // la page elle-même serait refusée
+    }
+    return $it['affiche'] && acl_regle_ok(acl_regle_visibilite($it), $user);
+}
+
 function portal_render_header(array $user, string $active = 'home'): void
 {
     $isAdmin  = portal_is_admin($user);
@@ -422,13 +535,7 @@ function portal_render_header(array $user, string $active = 'home'): void
     $fullName = htmlspecialchars(trim(($user['firstname'] ?? '') . ' ' . ($user['lastname'] ?? '')) ?: ($user['email'] ?? 'Membre'));
     $inits    = htmlspecialchars(portal_initials($user));
 
-    $homeCls  = $active === 'home'     ? ' wip-nav__link--active' : '';
-    $linksCls = $active === 'links'    ? ' wip-nav__link--active' : '';
-    $secCls   = $active === 'security' ? ' wip-nav__link--active' : '';
     $profCls  = $active === 'profile'  ? ' wip-nav__link--active' : '';
-    $docsCls  = $active === 'docs'     ? ' wip-nav__link--active' : '';
-    $badgCls  = $active === 'badges'   ? ' wip-nav__link--active' : '';
-    $nlCls    = $active === 'newsletters' ? ' wip-nav__link--active' : '';
 
     echo '<header class="wip-header wp-header">';
     echo '  <div class="wp-header__inner">';
@@ -438,17 +545,14 @@ function portal_render_header(array $user, string $active = 'home'): void
     echo '    </a>';
 
     echo '    <nav class="wip-nav" aria-label="Navigation principale">';
-    echo '      <a class="wip-nav__link' . $homeCls . '" href="/">Applications</a>';
-    echo '      <a class="wip-nav__link' . $docsCls . '" href="/docs/">Documents</a>';
-    echo '      <a class="wip-nav__link' . $nlCls . '" href="/newsletters/">Newsletters</a>';
-    if (portal_peut_gerer_badges($user)) {
-        echo '      <a class="wip-nav__link' . $badgCls . '" href="/badges/">Badges</a>';
-    }
-    echo '      <a class="wip-nav__link" href="https://drive.google.com/drive/shared-drives" target="_blank" rel="noopener noreferrer">Google Drive</a>';
-    echo '      <a class="wip-nav__link" href="https://mail.google.com/" target="_blank" rel="noopener noreferrer">Gmail</a>';
-    if ($isAdmin) {
-        echo '      <a class="wip-nav__link' . $linksCls . '" href="/admin/links.php">Gérer la grille</a>';
-        echo '      <a class="wip-nav__link' . $secCls . '" href="/admin/security.php">Connexions</a>';
+    $integ = portal_nav_integrees();
+    foreach (portal_load_nav() as $it) {
+        if (!portal_nav_visible($it, $user)) {
+            continue;
+        }
+        $actif = $it['cle'] !== '' && $integ[$it['cle']]['actif'] !== '' && $integ[$it['cle']]['actif'] === $active;
+        echo '      <a class="wip-nav__link' . ($actif ? ' wip-nav__link--active' : '') . '" href="' . htmlspecialchars($it['url']) . '"'
+            . ($it['new_tab'] ? ' target="_blank" rel="noopener noreferrer"' : '') . ($actif ? ' aria-current="page"' : '') . '>' . htmlspecialchars($it['label']) . '</a>';
     }
     echo '    </nav>';
 
@@ -467,6 +571,10 @@ function portal_render_header(array $user, string $active = 'home'): void
     echo '    </div>';
     echo '  </div>';
     echo '</header>';
+    // Barre réglable (longueur variable) : repli dans ☰ dès qu'elle déborde, quelle que soit la largeur
+    echo '<script>(function(){var h=document.currentScript.previousElementSibling,n=h&&h.querySelector(".wip-nav"),i=h&&h.querySelector(".wp-header__inner");if(!n||!i)return;'
+        . 'function f(){h.classList.remove("wp-header--replie");if(getComputedStyle(n).display==="none")return;if(i.scrollWidth>i.clientWidth+1||n.scrollWidth>n.clientWidth+1)h.classList.add("wp-header--replie");}'
+        . 'f();addEventListener("resize",f);if(document.fonts)document.fonts.ready.then(f);})();</script>';
 }
 
 function portal_render_footer(): void

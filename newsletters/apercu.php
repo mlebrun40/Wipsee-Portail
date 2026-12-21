@@ -7,7 +7,7 @@ require_once dirname(__DIR__) . '/lib/newsletters.php';
 
 portal_start_session();
 $id = (int) ($_GET['id'] ?? 0);
-$user = portal_require_auth('/newsletters/apercu.php?id=' . $id);
+$user = nl_require_acces('/newsletters/apercu.php?id=' . $id);
 $edition = nl_edition($id);
 if (!$edition) {
     header('Location: /newsletters/');

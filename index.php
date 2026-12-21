@@ -26,7 +26,7 @@ $user       = portal_user();
 $isLoggedIn = $user !== null;
 
 if ($isLoggedIn) {
-    $links           = portal_load_links();
+    $links           = portal_links_visibles($user);
     $linksByCategory = [];
     foreach ($links as $l) {
         $cat = $l['categorie'] ?: 'Applications';

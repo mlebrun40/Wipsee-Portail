@@ -38,6 +38,10 @@ if (!$user) {
     http_response_code(401);
     exit;
 }
+if (!docs_peut_editer($user) && !acl_autorise('docs.lire', $user)) {
+    http_response_code(403);
+    exit;
+}
 session_write_close();
 
 $f = (string) ($_GET['f'] ?? '');

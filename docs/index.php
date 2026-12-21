@@ -9,6 +9,9 @@ portal_start_session();
 $slug = (string) ($_GET['d'] ?? '');
 $user = portal_require_auth($slug !== '' ? docs_url($slug) : '/docs/');
 $peutEditer = docs_peut_editer($user);
+if (!$peutEditer && !acl_autorise('docs.lire', $user)) {
+    portal_acces_refuse($user, 'La base documentaire');
+}
 
 $flash = (string) ($_SESSION['flash_docs'] ?? '');
 unset($_SESSION['flash_docs']);

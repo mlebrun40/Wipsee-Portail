@@ -12,6 +12,8 @@ $flash     = '';
 $flashType = 'succes';
 $editLink  = null;
 $editIdx   = -1;
+$navEdit   = null;
+$navIdx    = -1;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!hash_equals($csrf, (string) ($_POST['csrf'] ?? ''))) {
@@ -32,6 +34,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'badge'       => trim((string) ($_POST['badge'] ?? '')),
                 'description' => trim((string) ($_POST['description'] ?? '')),
                 'new_tab'     => !empty($_POST['new_tab']),
+                'visible_pour' => (string) ($_POST['visible_pour'] ?? 'tous'),
+                'roles'       => preg_split('/[\s,;]+/', (string) ($_POST['roles'] ?? ''), -1, PREG_SPLIT_NO_EMPTY),
+                'emails'      => preg_split('/[\s,;]+/', (string) ($_POST['emails'] ?? ''), -1, PREG_SPLIT_NO_EMPTY),
             ];
 
             if ($newLink['categorie'] === '' || $newLink['label'] === '' || $newLink['url'] === '') {
@@ -72,6 +77,66 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             header('Location: /admin/links.php');
             exit;
+        } elseif (str_starts_with($action, 'nav_')) {
+            // ── Barre de navigation ──
+            $nav = portal_load_nav();
+            $integ = portal_nav_integrees();
+            $msg = null;
+            if ($action === 'nav_enregistrer') {
+                $it = [
+                    'cle'          => isset($nav[$idx]) ? $nav[$idx]['cle'] : '',
+                    'label'        => trim((string) ($_POST['nav_label'] ?? '')),
+                    'url'          => trim((string) ($_POST['nav_url'] ?? '')),
+                    'new_tab'      => !empty($_POST['nav_new_tab']),
+                    'affiche'      => !empty($_POST['nav_affiche']),
+                    'visible_pour' => (string) ($_POST['nav_visible_pour'] ?? 'tous'),
+                    'roles'        => preg_split('/[\s,;]+/', (string) ($_POST['nav_roles'] ?? ''), -1, PREG_SPLIT_NO_EMPTY),
+                    'emails'       => preg_split('/[\s,;]+/', (string) ($_POST['nav_emails'] ?? ''), -1, PREG_SPLIT_NO_EMPTY),
+                ];
+                if ($it['label'] === '') {
+                    $flash = 'Donnez un nom à l’entrée de la barre.';
+                } elseif ($it['cle'] === '' && !preg_match('#^(https?://|/)#i', $it['url'])) {
+                    $flash = 'L’adresse doit commencer par https://, http:// ou /.';
+                } elseif ($it['visible_pour'] === 'roles' && !$it['roles'] && !array_filter($it['emails'], fn ($m) => filter_var($m, FILTER_VALIDATE_EMAIL))) {
+                    $flash = 'Indiquez au moins un groupe (ex. groupe:coordinateurs) ou une adresse.';
+                } else {
+                    if (isset($nav[$idx])) {
+                        $nav[$idx] = $it;
+                        $msg = 'Barre de navigation : « ' . $it['label'] . ' » mis à jour.';
+                    } else {
+                        $nav[] = $it;
+                        $msg = 'Barre de navigation : « ' . $it['label'] . ' » ajouté.';
+                    }
+                }
+                if ($flash !== '') {
+                    $flashType = 'danger';
+                    $navEdit = $it;
+                    $navIdx = isset($nav[$idx]) ? $idx : -1;
+                }
+            } elseif ($action === 'nav_basculer' && isset($nav[$idx]) && empty($integ[$nav[$idx]['cle']]['verrou'])) {
+                $nav[$idx]['affiche'] = !$nav[$idx]['affiche'];
+                $msg = '« ' . $nav[$idx]['label'] . ' » ' . ($nav[$idx]['affiche'] ? 'affiché' : 'masqué') . ' dans la barre.';
+            } elseif ($action === 'nav_supprimer' && isset($nav[$idx]) && $nav[$idx]['cle'] === '') {
+                $msg = 'Lien « ' . $nav[$idx]['label'] . ' » retiré de la barre.';
+                array_splice($nav, $idx, 1);
+            } elseif (($action === 'nav_monter' || $action === 'nav_descendre') && isset($nav[$idx])) {
+                $t = $action === 'nav_monter' ? $idx - 1 : $idx + 1;
+                if (isset($nav[$t])) {
+                    [$nav[$idx], $nav[$t]] = [$nav[$t], $nav[$idx]];
+                    $msg = 'Ordre de la barre mis à jour.';
+                }
+            } elseif ($action === 'nav_reinitialiser') {
+                @unlink(portal_nav_file());
+                $_SESSION['admin_flash'] = ['Barre de navigation remise par défaut.', 'info'];
+                header('Location: /admin/links.php#navbar');
+                exit;
+            }
+            if ($msg !== null) {
+                portal_save_nav($nav);
+                $_SESSION['admin_flash'] = [$msg, 'succes'];
+                header('Location: /admin/links.php#navbar');
+                exit;
+            }
         } elseif ($action === 'reset') {
             portal_save_links(PORTAL_LINKS);
             $_SESSION['admin_flash'] = ['Grille réinitialisée avec les applications par défaut.', 'info'];
@@ -92,6 +157,25 @@ if ($flash === '' && !empty($_SESSION['admin_flash'])) {
     [$flash, $flashType] = $_SESSION['admin_flash'];
     unset($_SESSION['admin_flash']);
 }
+
+$nav = portal_load_nav();
+$navInteg = portal_nav_integrees();
+if (!$navEdit && isset($_GET['nav'])) {
+    $navIdx = (int) $_GET['nav'];
+    $navEdit = $nav[$navIdx] ?? null;
+    if (!$navEdit) {
+        $navIdx = -1;
+    }
+}
+$rolesConnus = [];
+foreach (array_merge((array) ($user['roles'] ?? []), array_merge(...array_map(fn ($x) => $x['roles'], $nav ?: [['roles' => []]]))) as $r) {
+    if (str_starts_with((string) $r, 'groupe:')) {
+        $rolesConnus[$r] = true;
+    }
+}
+$rolesConnus = array_keys($rolesConnus + ['groupe:administration' => true, 'groupe:coordinateurs' => true]);
+sort($rolesConnus);
+$visLib = ['tous' => 'Toute l’équipe connectée', 'admins' => 'Admins du portail seulement', 'roles' => 'Certains groupes ou personnes'];
 
 $categories     = array_values(array_unique(array_column($links, 'categorie')));
 $availableIcons = portal_available_icons();
@@ -124,6 +208,8 @@ portal_render_head('Gérer la grille d’applications');
       <p class="corps" style="color:var(--ink-muted);margin:0;">
         Ajoutez, modifiez ou réordonnez les applications affichées sur le portail (Google Workspace, signature électronique, coffre-fort, outils internes…).
       </p>
+      <p class="corps" style="margin:6px 0 0;"><a href="#navbar" style="color:var(--bleu-petrole-texte);font-weight:600;">Gérer la barre de navigation ↓</a>
+        · <a href="/admin/acces.php" style="color:var(--bleu-petrole-texte);font-weight:600;">Droits d’accès des modules →</a></p>
     </div>
     <form method="post" onsubmit="return confirm('Réinitialiser la grille avec les applications par défaut ?');">
       <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
@@ -209,6 +295,26 @@ portal_render_head('Gérer la grille d’applications');
           <textarea class="wip-textarea" id="f-desc" name="description" rows="2" placeholder="Courte phrase expliquant à quoi sert cet outil"><?= htmlspecialchars($editLink['description'] ?? '') ?></textarea>
         </div>
 
+        <?php $tv = $editLink ? acl_regle_visibilite($editLink) : ['mode' => 'tous']; ?>
+        <div class="wip-field">
+          <label class="wip-field__label" for="f-vis">Visible pour</label>
+          <select class="wip-select" id="f-vis" name="visible_pour" data-vis="f-vis-liste">
+            <?php foreach ($visLib as $k => $v): ?>
+            <option value="<?= $k ?>" <?= ($tv['mode'] === 'liste' ? 'roles' : $tv['mode']) === $k ? 'selected' : '' ?>><?= $v ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+        <div id="f-vis-liste" class="wp-form-stack">
+          <div class="wip-field">
+            <label class="wip-field__label" for="f-roles">Groupes autorisés</label>
+            <input class="wip-input" id="f-roles" name="roles" type="text" list="n-roles-liste" placeholder="groupe:coordinateurs, ou:volontaires" value="<?= htmlspecialchars(implode(', ', $tv['roles'] ?? [])) ?>">
+          </div>
+          <div class="wip-field">
+            <label class="wip-field__label" for="f-emails">Personnes autorisées (adresses)</label>
+            <input class="wip-input" id="f-emails" name="emails" type="text" placeholder="prenom.nom@maison-europe-wipsee.fr" value="<?= htmlspecialchars(implode(', ', $tv['emails'] ?? [])) ?>">
+          </div>
+        </div>
+
         <label class="wip-checkbox">
           <input type="checkbox" name="new_tab" value="1" <?= (!isset($editLink['new_tab']) || $editLink['new_tab']) ? 'checked' : '' ?>>
           Ouvrir dans un nouvel onglet
@@ -232,6 +338,7 @@ portal_render_head('Gérer la grille d’applications');
               <th scope="col">Application</th>
               <th scope="col">Catégorie</th>
               <th scope="col">Badge</th>
+              <th scope="col">Visible pour</th>
               <th scope="col">Actions</th>
             </tr>
           </thead>
@@ -260,6 +367,7 @@ portal_render_head('Gérer la grille d’applications');
                 <span style="color:var(--ink-subtle);">—</span>
                 <?php endif; ?>
               </td>
+              <td style="font-size:13px;"><?= htmlspecialchars(acl_resume(acl_regle_visibilite($l))) ?></td>
               <td>
                 <div class="wp-actions-inline">
                   <?php if ($i > 0): ?>
@@ -294,7 +402,132 @@ portal_render_head('Gérer la grille d’applications');
       </div>
     </section>
   </div>
+
+  <!-- ── Barre de navigation ── -->
+  <div id="navbar" style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px;margin:48px 0 24px;scroll-margin-top:90px;">
+    <div>
+      <h2 class="h1" style="margin:0 0 4px;">Barre de navigation</h2>
+      <p class="corps" style="color:var(--ink-muted);margin:0;">
+        Choisissez les liens du menu en haut de page, leur ordre, leur nom et qui les voit. Les pages du portail gardent leurs droits
+        (Badges : équipes habilitées ; Gérer la grille et Connexions : admins).
+      </p>
+    </div>
+    <form method="post" onsubmit="return confirm('Remettre la barre de navigation par défaut ?');">
+      <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
+      <input type="hidden" name="action" value="nav_reinitialiser">
+      <button type="submit" class="wip-btn wip-btn--secondary wip-btn--sm">Barre par défaut</button>
+    </form>
+  </div>
+
+  <div class="wp-admin-grid">
+    <section id="nav-form" class="wip-card wip-card--pole" style="--pole-color:var(--jaune-ocre);scroll-margin-top:90px;">
+      <?php $navInt = $navEdit && $navEdit['cle'] !== ''; ?>
+      <p class="wip-card__eyebrow"><?= $navEdit ? ($navInt ? 'Page du portail' : 'Lien libre') : 'Nouveau lien' ?></p>
+      <h2 class="wip-card__title"><?= $navEdit ? 'Modifier « ' . htmlspecialchars($navEdit['label']) . ' »' : 'Ajouter à la barre' ?></h2>
+      <form method="post" class="wp-form-stack" style="margin-top:8px;">
+        <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
+        <input type="hidden" name="action" value="nav_enregistrer">
+        <input type="hidden" name="idx" value="<?= (int) $navIdx ?>">
+        <div class="wip-field">
+          <label class="wip-field__label" for="n-label">Nom affiché *</label>
+          <input class="wip-input" id="n-label" name="nav_label" type="text" maxlength="40" required placeholder="Ex. Agenda" value="<?= htmlspecialchars($navEdit['label'] ?? '') ?>">
+        </div>
+        <div class="wip-field">
+          <label class="wip-field__label" for="n-url">Adresse <?= $navInt ? '' : '*' ?></label>
+          <?php if ($navInt): ?>
+          <input class="wip-input" id="n-url" type="text" value="<?= htmlspecialchars($navEdit['url']) ?>" disabled>
+          <span class="wip-field__hint">Page du portail : adresse fixe.</span>
+          <?php else: ?>
+          <input class="wip-input" id="n-url" name="nav_url" type="text" required placeholder="https://… ou /docs/…" value="<?= htmlspecialchars($navEdit['url'] ?? '') ?>">
+          <?php endif; ?>
+        </div>
+        <div class="wip-field">
+          <label class="wip-field__label" for="n-vis">Visible pour</label>
+          <select class="wip-select" id="n-vis" name="nav_visible_pour">
+            <?php foreach ($visLib as $k => $v): ?>
+            <option value="<?= $k ?>" <?= ($navEdit['visible_pour'] ?? 'tous') === $k ? 'selected' : '' ?>><?= $v ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+        <div id="n-roles-champ" class="wp-form-stack">
+        <div class="wip-field">
+          <label class="wip-field__label" for="n-roles">Groupes autorisés</label>
+          <input class="wip-input" id="n-roles" name="nav_roles" type="text" list="n-roles-liste" placeholder="groupe:coordinateurs, groupe:administration" value="<?= htmlspecialchars(implode(', ', $navEdit['roles'] ?? [])) ?>">
+          <datalist id="n-roles-liste"><?php foreach ($rolesConnus as $r): ?><option value="<?= htmlspecialchars($r) ?>"><?php endforeach; ?></datalist>
+          <span class="wip-field__hint">Séparés par des virgules. Les admins voient toujours le lien.</span>
+        </div>
+        <div class="wip-field">
+          <label class="wip-field__label" for="n-emails">Personnes autorisées (adresses)</label>
+          <input class="wip-input" id="n-emails" name="nav_emails" type="text" placeholder="prenom.nom@maison-europe-wipsee.fr" value="<?= htmlspecialchars(implode(', ', $navEdit['emails'] ?? [])) ?>">
+        </div>
+        </div>
+        <?php if (!$navInt): ?>
+        <label class="wip-checkbox"><input type="checkbox" name="nav_new_tab" value="1" <?= ($navEdit['new_tab'] ?? true) ? 'checked' : '' ?>> Ouvrir dans un nouvel onglet</label>
+        <?php endif; ?>
+        <?php if (!empty($navInteg[$navEdit['cle'] ?? '']['verrou'])): ?>
+        <input type="hidden" name="nav_affiche" value="1">
+        <?php else: ?>
+        <label class="wip-checkbox"><input type="checkbox" name="nav_affiche" value="1" <?= ($navEdit['affiche'] ?? true) ? 'checked' : '' ?>> Afficher dans la barre</label>
+        <?php endif; ?>
+        <div class="wp-actions-inline" style="margin-top:4px;">
+          <button type="submit" class="wip-btn wip-btn--primary"><?= $navEdit ? 'Enregistrer' : 'Ajouter le lien' ?></button>
+          <?php if ($navEdit): ?><a href="/admin/links.php#navbar" class="wip-btn wip-btn--tertiary">Annuler</a><?php endif; ?>
+        </div>
+      </form>
+    </section>
+
+    <section>
+      <div class="wip-table-wrap">
+        <table class="wip-table wip-table--zebra">
+          <thead><tr><th scope="col">Entrée</th><th scope="col">Visible pour</th><th scope="col">Actions</th></tr></thead>
+          <tbody>
+            <?php foreach ($nav as $i => $it): $d = $navInteg[$it['cle']] ?? null; $verrou = !empty($d['verrou']); ?>
+            <tr<?= $it['affiche'] ? '' : ' style="opacity:.55;"' ?>>
+              <td>
+                <div style="font-weight:700;color:var(--ink);"><?= htmlspecialchars($it['label']) ?>
+                  <?php if (!$it['affiche']): ?><span class="wip-badge" style="margin-left:6px;">Masqué</span><?php endif; ?>
+                </div>
+                <div style="font-size:12px;color:var(--ink-subtle);word-break:break-all;">
+                  <?= $d ? 'Page du portail · ' : 'Lien · ' ?><?= htmlspecialchars($it['url']) ?><?= $it['new_tab'] ? ' ↗' : '' ?>
+                </div>
+              </td>
+              <td style="font-size:14px;">
+                <?= htmlspecialchars(acl_resume(acl_regle_visibilite($it))) ?>
+                <?php if ($d && $d['droit'] === 'admin'): ?><div style="font-size:12px;color:var(--ink-subtle);">Toujours réservé aux admins</div><?php endif; ?>
+                <?php if ($d && $d['droit'] && $d['droit'] !== 'admin'): ?><div style="font-size:12px;color:var(--ink-subtle);">et droit « <?= htmlspecialchars(acl_permissions()[$d['droit']]['libelle']) ?> » (<a href="/admin/acces.php">droits d’accès</a>)</div><?php endif; ?>
+              </td>
+              <td>
+                <div class="wp-actions-inline">
+                  <?php foreach ([['nav_monter', '↑', 'Monter', $i > 0], ['nav_descendre', '↓', 'Descendre', $i < count($nav) - 1]] as [$a, $sym, $tit, $ok]): if ($ok): ?>
+                  <form method="post" style="display:inline;"><input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>"><input type="hidden" name="action" value="<?= $a ?>"><input type="hidden" name="idx" value="<?= $i ?>"><button type="submit" class="wip-btn wip-btn--secondary wip-btn--sm" title="<?= $tit ?>"><?= $sym ?></button></form>
+                  <?php endif; endforeach; ?>
+                  <a href="/admin/links.php?nav=<?= $i ?>#nav-form" class="wip-btn wip-btn--secondary wip-btn--sm">Éditer</a>
+                  <?php if (!$verrou): ?>
+                  <form method="post" style="display:inline;"><input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>"><input type="hidden" name="action" value="nav_basculer"><input type="hidden" name="idx" value="<?= $i ?>"><button type="submit" class="wip-btn wip-btn--tertiary wip-btn--sm"><?= $it['affiche'] ? 'Masquer' : 'Afficher' ?></button></form>
+                  <?php endif; ?>
+                  <?php if (!$d): ?>
+                  <form method="post" style="display:inline;" onsubmit="return confirm('Retirer ce lien de la barre ?');"><input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>"><input type="hidden" name="action" value="nav_supprimer"><input type="hidden" name="idx" value="<?= $i ?>"><button type="submit" class="wip-btn wip-btn--tertiary wip-btn--sm" style="color:var(--danger);">Supprimer</button></form>
+                  <?php endif; ?>
+                </div>
+              </td>
+            </tr>
+            <?php endforeach; ?>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
 </main>
+<script>
+(function () {
+  [['n-vis', 'n-roles-champ'], ['f-vis', 'f-vis-liste']].forEach(function (x) {
+    var s = document.getElementById(x[0]), c = document.getElementById(x[1]);
+    if (!s || !c) return;
+    function maj() { c.hidden = s.value !== 'roles'; }
+    s.addEventListener('change', maj); maj();
+  });
+})();
+</script>
 
 <?php portal_render_footer(); ?>
 </body>

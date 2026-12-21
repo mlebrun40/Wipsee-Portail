@@ -11,7 +11,7 @@ require_once dirname(__DIR__) . '/lib/newsletters.php';
 
 portal_start_session();
 $gid = (int) ($_GET['id'] ?? 0);
-$user = portal_require_auth('/newsletters/generation.php?id=' . $gid);
+$user = nl_require_acces('/newsletters/generation.php?id=' . $gid);
 $g = nl_generation($gid);
 $edition = $g ? nl_edition((int) $g['edition_id']) : null;
 $gerer = nl_peut_gerer($user);

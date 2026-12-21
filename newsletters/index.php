@@ -6,7 +6,7 @@
 require_once dirname(__DIR__) . '/lib/newsletters.php';
 
 portal_start_session();
-$user = portal_require_auth('/newsletters/');
+$user = nl_require_acces('/newsletters/');
 $gerer = nl_peut_gerer($user);
 $csrf = portal_csrf_token('nl_csrf');
 $erreur = '';

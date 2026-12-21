@@ -18,6 +18,10 @@ if (!$public) {
         http_response_code(401);
         exit;
     }
+    if (!nl_peut_contribuer(portal_user())) {
+        http_response_code(403);
+        exit;
+    }
     session_write_close();
 }
 

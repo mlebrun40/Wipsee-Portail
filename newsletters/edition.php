@@ -7,7 +7,7 @@ require_once dirname(__DIR__) . '/lib/newsletters.php';
 
 portal_start_session();
 $id = (int) ($_GET['id'] ?? $_POST['edition'] ?? 0);
-$user = portal_require_auth('/newsletters/edition.php?id=' . $id);
+$user = nl_require_acces('/newsletters/edition.php?id=' . $id);
 $edition = nl_edition($id);
 if (!$edition) {
     nl_flash('Cette édition n’existe pas ou a été supprimée.');
