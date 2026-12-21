@@ -18,18 +18,31 @@ $v = [
     'limite'    => (string) ($_POST['limite'] ?? ''),
     'consignes' => (string) ($_POST['consignes'] ?? ''),
     'reprendre' => $_SERVER['REQUEST_METHOD'] === 'POST' ? !empty($_POST['reprendre']) : true,
+    'prevenir'  => $_SERVER['REQUEST_METHOD'] === 'POST' ? !empty($_POST['prevenir']) : true,
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$gerer) {
         http_response_code(403);
-        $erreur = 'Seule l’équipe Newsletters peut ouvrir une édition.';
+        $erreur = 'Seule l’équipe Administration peut ouvrir une édition.';
     } elseif (!hash_equals($csrf, (string) ($_POST['csrf'] ?? ''))) {
         $erreur = 'Votre session a expiré : rechargez la page et recommencez.';
     } else {
         try {
             $id = nl_ouvrir_edition($v['mois'], $v['titre'], $v['limite'], $v['consignes'], $v['reprendre'], $user);
-            nl_flash('Édition de ' . nl_mois_libelle($v['mois']) . ' ouverte : l’équipe peut y contribuer.');
+            $message = 'Édition de ' . nl_mois_libelle($v['mois']) . ' ouverte : l’équipe peut y contribuer.';
+            if ($v['prevenir']) {
+                $errAnnuaire = null;
+                $equipe = nl_equipe(true, $errAnnuaire);
+                if (!$equipe) {
+                    $message .= ' ⚠ Mail non envoyé : annuaire de l’équipe indisponible (bouton « Annoncer » dans « Équipe et relances »).';
+                } else {
+                    $r = nl_envoyer_a(nl_edition($id), 'ouverture', $equipe, '', $user);
+                    $message .= ($r['envoyes'] ? ' Annonce envoyée à ' . $r['envoyes'] . ' personne' . ($r['envoyes'] > 1 ? 's' : '') . '.' : ' ⚠ Annonce non envoyée.')
+                        . ($r['echecs'] ? ' ⚠ Échec pour : ' . implode(', ', $r['echecs']) . '.' : '');
+                }
+            }
+            nl_flash($message);
             header('Location: /newsletters/edition.php?id=' . $id);
             exit;
         } catch (RuntimeException $e) {
@@ -40,6 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $flash = nl_flash();
 $editions = nl_editions();
+$nbEquipe = $gerer ? count(nl_equipe()) : 0;
 $ouvertes = array_values(array_filter($editions, fn ($e) => $e['statut'] === 'ouverte'));
 
 portal_render_head('Newsletters');
@@ -51,7 +65,7 @@ portal_render_head('Newsletters');
     <div>
       <p class="wip-hero__eyebrow" style="margin:0 0 4px;">Préparation des newsletters</p>
       <h1 class="wp-docs-head__titre">Newsletters</h1>
-      <p class="wp-docs-head__texte">Chaque mois, une édition est ouverte : chacun y dépose, projet par projet, ses textes, photos et liens. L’équipe Newsletters assemble ensuite le tout.</p>
+      <p class="wp-docs-head__texte">Chaque mois, une édition est ouverte : chacun y dépose, projet par projet, ses textes, photos et liens. L’équipe Administration assemble ensuite le tout.</p>
     </div>
     <?php if ($gerer): ?>
     <a class="wip-btn wip-btn--primary" href="#ouvrir" onclick="document.getElementById('ouvrir').open=true">+ Ouvrir une édition</a>
@@ -107,6 +121,10 @@ portal_render_head('Newsletters');
         <input type="checkbox" name="reprendre" value="1" <?= $v['reprendre'] ? 'checked' : '' ?>>
         Reprendre la liste des projets de l’édition précédente
       </label>
+      <label class="wip-checkbox wp-badges-case">
+        <input type="checkbox" name="prevenir" value="1" <?= $v['prevenir'] ? 'checked' : '' ?>>
+        Prévenir l’équipe par mail<?php if ($nbEquipe): ?> (<?= $nbEquipe ?> personnes)<?php endif; ?> — un rappel partira automatiquement <?= (int) (defined('NEWSLETTERS_RAPPEL_JOURS') ? NEWSLETTERS_RAPPEL_JOURS : 3) ?> jours avant la date limite à celles et ceux qui n’ont rien déposé
+      </label>
       <div><button class="wip-btn wip-btn--primary" type="submit">Ouvrir l’édition</button></div>
     </form>
   </details>
@@ -114,7 +132,7 @@ portal_render_head('Newsletters');
 
   <div class="wp-cat-header" style="margin-top:28px;"><h2 class="wp-cat-title">Toutes les éditions</h2></div>
   <?php if (!$editions): ?>
-    <div class="wp-empty-search"><p style="margin:0;">Aucune édition pour l’instant.<?= $gerer ? '' : ' L’équipe Newsletters ouvrira la prochaine.' ?></p></div>
+    <div class="wp-empty-search"><p style="margin:0;">Aucune édition pour l’instant.<?= $gerer ? '' : ' L’équipe Administration ouvrira la prochaine.' ?></p></div>
   <?php else: ?>
   <div class="wip-table-wrap">
     <table class="wip-table wip-table--zebra wp-badges-table">

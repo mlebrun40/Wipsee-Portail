@@ -1,22 +1,29 @@
 <?php
-// Photos des newsletters : réservées aux personnes connectées. ?f=<nom>[&dl=1]
+// Photos des newsletters. ?f=<nom>[&dl=1]
+//  - personnes connectées : toutes les photos ;
+//  - sans connexion : seulement avec une signature valide (&s=…), utilisée dans la newsletter générée/envoyée.
 require_once dirname(__DIR__) . '/lib/newsletters.php';
 
-portal_start_session();
-if (!portal_user()) {
-    http_response_code(401);
-    exit;
+$nom = (string) ($_GET['f'] ?? '');
+$sig = (string) ($_GET['s'] ?? '');
+$public = $sig !== '' && nl_cle_generation() !== '' && hash_equals(nl_signature_photo($nom), $sig);
+if (!$public) {
+    portal_start_session();
+    if (!portal_user()) {
+        http_response_code(401);
+        exit;
+    }
+    session_write_close();
 }
-session_write_close();
 
-$f = nl_photo_chemin((string) ($_GET['f'] ?? ''));
+$f = nl_photo_chemin($nom);
 if (!$f) {
     http_response_code(404);
     exit;
 }
 header('Content-Type: ' . (str_ends_with($f, '.png') ? 'image/png' : 'image/jpeg'));
 header('Content-Length: ' . filesize($f));
-header('Cache-Control: private, max-age=604800, immutable');   // nom aléatoire jamais réutilisé
+header('Cache-Control: ' . ($public ? 'public' : 'private') . ', max-age=604800, immutable');   // nom aléatoire jamais réutilisé
 header('X-Content-Type-Options: nosniff');
 header("Content-Security-Policy: default-src 'none'; sandbox");
 if (!empty($_GET['dl'])) {

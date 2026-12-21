@@ -80,32 +80,70 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 break;
             case 'element_monter':
             case 'element_descendre':
-                if (!$gerer || !$element) throw new RuntimeException('Action réservée à l’équipe Newsletters.');
+                if (!$gerer || !$element) throw new RuntimeException('Action réservée aux responsables des newsletters (Administration).');
                 nl_deplacer_element((int) $element['id'], $action === 'element_monter' ? -1 : 1);
                 break;
             case 'projet_monter':
             case 'projet_descendre':
-                if (!$gerer || !$projet) throw new RuntimeException('Action réservée à l’équipe Newsletters.');
+                if (!$gerer || !$projet) throw new RuntimeException('Action réservée aux responsables des newsletters (Administration).');
                 nl_deplacer_projet((int) $projet['id'], $action === 'projet_monter' ? -1 : 1);
                 break;
             case 'projet_renommer':
-                if (!$gerer || !$projet) throw new RuntimeException('Action réservée à l’équipe Newsletters.');
+                if (!$gerer || !$projet) throw new RuntimeException('Action réservée aux responsables des newsletters (Administration).');
                 nl_renommer_projet((int) $projet['id'], (string) ($_POST['nom'] ?? ''));
                 nl_flash('Projet renommé.');
                 break;
             case 'projet_supprimer':
-                if (!$gerer || !$projet) throw new RuntimeException('Action réservée à l’équipe Newsletters.');
+                if (!$gerer || !$projet) throw new RuntimeException('Action réservée aux responsables des newsletters (Administration).');
                 nl_supprimer_projet((int) $projet['id']);
                 $ancre = '';
                 nl_flash('Projet « ' . $projet['nom'] . ' » supprimé avec ses contributions.');
                 break;
             case 'edition_modifier':
-                if (!$gerer) throw new RuntimeException('Action réservée à l’équipe Newsletters.');
+                if (!$gerer) throw new RuntimeException('Action réservée aux responsables des newsletters (Administration).');
                 nl_modifier_edition($id, (string) ($_POST['titre'] ?? ''), (string) ($_POST['limite'] ?? ''), (string) ($_POST['consignes'] ?? ''), (string) ($_POST['statut'] ?? 'ouverte'));
                 nl_flash('Édition mise à jour.');
                 break;
+            case 'annoncer':
+            case 'relancer_sans':
+            case 'relancer':
+                if (!$gerer) throw new RuntimeException('Action réservée aux responsables des newsletters (Administration).');
+                if ($edition['statut'] !== 'ouverte') throw new RuntimeException('L’édition n’est plus ouverte aux contributions.');
+                $ancre = '#equipe';
+                $errAnnuaire = null;
+                $equipe = nl_equipe(false, $errAnnuaire);
+                $message = (string) ($_POST['message'] ?? '');
+                if ($action === 'relancer') {
+                    $email = mb_strtolower(trim((string) ($_POST['email'] ?? '')));
+                    $membre = $equipe[$email] ?? nl_personnes_edition($id, $equipe)[$email] ?? null;
+                    if (!$membre) throw new RuntimeException('Personne introuvable dans l’équipe.');
+                    $err = nl_envoyer($edition, 'relance', $membre, $message, $user, nl_contributions_par_personne($id)[$email] ?? 0);
+                    if ($err !== null) throw new RuntimeException('Relance non envoyée à ' . nl_nom_membre($membre) . ' : ' . $err);
+                    nl_flash('Relance envoyée à ' . nl_nom_membre($membre) . '.');
+                    break;
+                }
+                if (!$equipe) throw new RuntimeException('Annuaire de l’équipe indisponible' . ($errAnnuaire ? ' (' . $errAnnuaire . ')' : '') . '.');
+                $cibles = $action === 'annoncer' ? $equipe : nl_sans_contribution($edition, $equipe);
+                if (!$cibles) throw new RuntimeException('Tout le monde a déjà contribué : personne à relancer.');
+                $r = nl_envoyer_a($edition, $action === 'annoncer' ? 'ouverture' : 'relance', $cibles, $message, $user);
+                nl_flash(($r['envoyes'] ? ($action === 'annoncer' ? 'Annonce' : 'Relance') . ' envoyée à ' . $r['envoyes'] . ' personne' . ($r['envoyes'] > 1 ? 's' : '') . '.' : '⚠ Aucun mail parti.')
+                    . ($r['echecs'] ? ' ⚠ Échec pour : ' . implode(', ', $r['echecs']) . '.' : ''));
+                break;
+            case 'equipe_actualiser':
+                if (!$gerer) throw new RuntimeException('Action réservée aux responsables des newsletters (Administration).');
+                $errAnnuaire = null;
+                $n = count(nl_equipe(true, $errAnnuaire));
+                $ancre = '#equipe';
+                nl_flash($errAnnuaire ? '⚠ Annuaire indisponible : ' . $errAnnuaire : 'Liste de l’équipe actualisée (' . $n . ' personnes).');
+                break;
+            case 'generer':
+                if (!$gerer) throw new RuntimeException('Action réservée aux responsables des newsletters (Administration).');
+                $ancre = '#generation';
+                nl_lancer_generation($edition, (string) ($_POST['consignes_ia'] ?? ''), (string) ($_POST['signature'] ?? ''), $user);
+                nl_flash('Génération lancée : la WIPS’NEWS sera prête dans une à trois minutes.');
+                break;
             case 'edition_supprimer':
-                if (!$gerer) throw new RuntimeException('Action réservée à l’équipe Newsletters.');
+                if (!$gerer) throw new RuntimeException('Action réservée aux responsables des newsletters (Administration).');
                 nl_supprimer_edition($id);
                 nl_flash('Édition supprimée.');
                 header('Location: /newsletters/');
@@ -139,6 +177,26 @@ foreach ($projets as $p) {
 }
 $e = fn ($s) => htmlspecialchars((string) $s);
 
+if ($gerer) {
+    $errAnnuaire = null;
+    $equipe = nl_equipe(false, $errAnnuaire);
+    $personnes = nl_personnes_edition($id, $equipe);
+    $contribParPersonne = nl_contributions_par_personne($id);
+    $envois = nl_envois_par_personne($id);
+    $sansContrib = count(array_filter($personnes, fn ($m) => empty($contribParPersonne[$m['email']])));
+    $generations = nl_generations($id);
+    $derniereSignature = '';
+    foreach ($generations as $g) {
+        if ($g['signature'] !== '') { $derniereSignature = $g['signature']; break; }
+    }
+    $enCours = $generations && $generations[0]['statut'] === 'en_cours' ? (int) $generations[0]['id'] : 0;
+}
+$prete = null;
+foreach (nl_generations($id) as $g) {
+    if ($g['statut'] === 'prete') { $prete = $g; break; }
+}
+$typesEnvoi = ['ouverture' => 'annonce', 'rappel' => 'rappel auto.', 'relance' => 'relance'];
+
 /** Champs cachés communs aux formulaires. */
 function nl_champs(string $csrf, int $edition, string $action, array $extra = []): string
 {
@@ -171,6 +229,9 @@ portal_render_head(nl_edition_titre($edition));
       </p>
     </div>
     <div class="wp-nl-entete__actions">
+      <?php if ($prete): ?>
+      <a class="wip-btn wip-btn--primary wip-btn--sm" href="/newsletters/generation.php?id=<?= (int) $prete['id'] ?>">WIPS’NEWS générée</a>
+      <?php endif; ?>
       <a class="wip-btn wip-btn--secondary wip-btn--sm" href="/newsletters/apercu.php?id=<?= $id ?>">Aperçu assemblé</a>
       <?php if ($nbElements > 0): ?>
       <a class="wip-btn wip-btn--secondary wip-btn--sm" href="/newsletters/photos.php?id=<?= $id ?>">Photos (ZIP)</a>
@@ -186,7 +247,7 @@ portal_render_head(nl_edition_titre($edition));
   <?php if (!$peutAjouter): ?>
   <div class="wip-alert wip-alert--avertissement" style="margin-bottom:16px;">
     <div class="wip-alert__body"><p class="wip-alert__text">
-      <?= $edition['statut'] === 'envoyee' ? 'Cette newsletter a été envoyée : elle est consultable en lecture seule.' : 'Les contributions sont closes : l’équipe Newsletters met en forme cette édition.' ?>
+      <?= $edition['statut'] === 'envoyee' ? 'Cette newsletter a été envoyée : elle est consultable en lecture seule.' : 'Les contributions sont closes : l’équipe Administration met en forme cette édition.' ?>
     </p></div>
   </div>
   <?php endif; ?>
@@ -225,6 +286,110 @@ portal_render_head(nl_edition_titre($edition));
       <button class="wip-btn wip-btn--tertiary wip-btn--sm wp-badges-danger" type="submit">Supprimer l’édition</button>
     </form>
   </details>
+  <?php endif; ?>
+
+  <?php if ($gerer): ?>
+  <details class="wip-card wp-nl-reglages wp-nl-equipe" id="equipe" <?= str_contains($flash, 'elanc') || str_contains($flash, 'nnonce') || str_contains($flash, 'nnuaire') ? 'open' : '' ?>>
+    <summary>Équipe et relances <span class="wp-badges-sous">— <?= count($personnes) ?> personne<?= count($personnes) > 1 ? 's' : '' ?>, <?= $sansContrib ?> sans contribution</span></summary>
+    <?php if ($errAnnuaire && !$equipe): ?>
+    <div class="wip-alert wip-alert--danger" role="alert"><div class="wip-alert__body"><p class="wip-alert__text">Annuaire de l’équipe indisponible : <?= $e($errAnnuaire) ?></p></div></div>
+    <?php endif; ?>
+    <p class="wp-badges-sous wp-nl-equipe__rappel">
+      <?php $dr = nl_date_rappel($edition); ?>
+      <?php if ($edition['rappel_envoye_le']): ?>Rappel automatique envoyé le <?= $e(nl_date_fr($edition['rappel_envoye_le'], true)) ?>.
+      <?php elseif ($dr && $edition['statut'] === 'ouverte'): ?>Rappel automatique prévu le <strong><?= $e(nl_date_fr($dr)) ?></strong> (matin) aux personnes qui n’auront rien déposé.
+      <?php elseif (!$dr): ?>Pas de date limite : aucun rappel automatique (ajoutez-en une dans les réglages).
+      <?php endif; ?>
+    </p>
+    <?php if ($edition['statut'] === 'ouverte'): ?>
+    <form method="post" class="wp-nl-form wp-nl-relance-groupe">
+      <?= nl_champs($csrf, $id, 'relancer_sans') ?>
+      <div class="wip-field"><label class="wip-field__label" for="msg-groupe">Message personnel <span class="wp-nl-facultatif">(facultatif, ajouté au mail)</span></label>
+        <textarea class="wip-textarea" id="msg-groupe" name="message" rows="2" maxlength="2000" placeholder="Ex. : Pensez aux photos de l’Apéro citoyen !"></textarea></div>
+      <div class="wp-nl-form__boutons">
+        <button class="wip-btn wip-btn--primary wip-btn--sm" type="submit" <?= $sansContrib ? '' : 'disabled' ?>>Relancer les <?= $sansContrib ?> personne<?= $sansContrib > 1 ? 's' : '' ?> sans contribution</button>
+        <button class="wip-btn wip-btn--secondary wip-btn--sm" type="submit" name="action" value="annoncer" data-confirmer-clic="Renvoyer l’annonce d’ouverture à toute l’équipe (<?= count($equipe) ?> personnes) ?">Annoncer à toute l’équipe</button>
+      </div>
+    </form>
+    <?php endif; ?>
+    <div class="wip-table-wrap">
+      <table class="wip-table wip-table--zebra wp-badges-table wp-nl-equipe__table">
+        <thead><tr><th>Personne</th><th>Contributions</th><th>Dernier mail</th><th><span class="wip-sr-only">Relancer</span></th></tr></thead>
+        <tbody>
+        <?php foreach ($personnes as $m): $n = $contribParPersonne[$m['email']] ?? 0; $env = $envois[$m['email']] ?? null; $rid = substr(md5($m['email']), 0, 10); ?>
+          <tr>
+            <td data-label="Personne"><strong><?= $e(nl_nom_membre($m)) ?></strong><br><span class="wp-badges-sous"><?= $e($m['email']) ?><?= isset($equipe[$m['email']]) ? '' : ' · hors équipe' ?></span></td>
+            <td data-label="Contributions"><?= $n ? '<span class="wip-badge wip-badge--succes">' . $n . '</span>' : '<span class="wip-badge wip-badge--neutre">aucune</span>' ?></td>
+            <td data-label="Dernier mail">
+              <?php if ($env && $env['dernier']): ?><?= $e($typesEnvoi[$env['dernier']['type']] ?? $env['dernier']['type']) ?> · <?= $e(nl_date_fr($env['dernier']['envoye_le'], true)) ?><?= $env['relances'] > 1 ? ' (' . $env['relances'] . ' relances)' : '' ?><?php else: ?><span class="wp-badges-sous">—</span><?php endif; ?>
+              <?php if ($env && $env['erreur']): ?><br><span class="wp-badges-danger" title="<?= $e($env['erreur']['erreur']) ?>">⚠ dernier envoi en échec</span><?php endif; ?>
+            </td>
+            <td data-label="">
+              <?php if ($edition['statut'] === 'ouverte'): ?>
+              <button type="button" class="wp-nl-lien-btn" data-ouvrir="rel-<?= $rid ?>">Relancer</button>
+              <?php endif; ?>
+            </td>
+          </tr>
+          <?php if ($edition['statut'] === 'ouverte'): ?>
+          <tr class="wp-nl-equipe__relance" id="rel-<?= $rid ?>" hidden><td colspan="4">
+            <form method="post" class="wp-nl-form">
+              <?= nl_champs($csrf, $id, 'relancer', ['email' => $m['email']]) ?>
+              <label class="wip-field__label" for="msg-<?= $rid ?>">Message pour <?= $e($m['prenom'] ?: nl_nom_membre($m)) ?> <span class="wp-nl-facultatif">(facultatif — la réponse vous arrivera directement)</span></label>
+              <textarea class="wip-textarea" id="msg-<?= $rid ?>" name="message" rows="2" maxlength="2000" placeholder="Ex. : Tu aurais deux ou trois photos de l’atelier de jeudi ?"></textarea>
+              <div class="wp-nl-form__boutons"><button class="wip-btn wip-btn--primary wip-btn--sm" type="submit">Envoyer la relance</button><button class="wip-btn wip-btn--secondary wip-btn--sm" type="button" data-fermer="rel-<?= $rid ?>">Annuler</button></div>
+            </form>
+          </td></tr>
+          <?php endif; ?>
+        <?php endforeach; ?>
+        </tbody>
+      </table>
+    </div>
+    <form method="post" class="wp-nl-equipe__actualiser">
+      <?= nl_champs($csrf, $id, 'equipe_actualiser') ?>
+      <button class="wp-nl-lien-btn" type="submit">Actualiser la liste</button>
+      <span class="wp-badges-sous">Membres du groupe <?= $e(implode(', ', defined('NEWSLETTERS_EQUIPE_GROUPES') ? NEWSLETTERS_EQUIPE_GROUPES : ['Personnes travaillant chez Wipsee'])) ?> (Google Workspace).</span>
+    </form>
+  </details>
+
+  <section class="wip-card wp-nl-generation" id="generation">
+    <div class="wp-nl-generation__tete">
+      <div>
+        <h2 class="wp-nl-generation__titre">Générer la WIPS’NEWS</h2>
+        <p class="wp-badges-sous">L’IA rédige l’édito, les articles, « En bref » et « À venir » à partir des contributions, puis met le tout en page au modèle WIPS’NEWS. Le résultat est une proposition à relire.</p>
+      </div>
+    </div>
+    <?php if (!nl_generation_configuree()): ?>
+      <p class="wp-badges-sous">La liaison avec automatisations.maison-europe-wipsee.fr n’est pas encore configurée.</p>
+    <?php else: ?>
+    <form method="post" class="wp-nl-form" data-generer>
+      <?= nl_champs($csrf, $id, 'generer') ?>
+      <div class="wp-form-row">
+        <div class="wip-field"><label class="wip-field__label" for="g-consignes">Consignes pour l’IA <span class="wp-nl-facultatif">(facultatif)</span></label>
+          <textarea class="wip-textarea" id="g-consignes" name="consignes_ia" rows="3" maxlength="3000" placeholder="Ex. : mettre Qué Bel País ! en avant dans l’édito, rester court, ton chaleureux."></textarea></div>
+        <div class="wip-field"><label class="wip-field__label" for="g-signature">Signature de l’édito <span class="wp-nl-facultatif">(facultatif)</span></label>
+          <input class="wip-input" id="g-signature" name="signature" maxlength="120" value="<?= $e($derniereSignature) ?>" placeholder="Ex. : Séverine Gallais"></div>
+      </div>
+      <div class="wp-nl-form__boutons">
+        <button class="wip-btn wip-btn--primary" type="submit" <?= $nbElements && !$enCours ? '' : 'disabled' ?>><?= $enCours ? 'Génération en cours…' : 'Générer la WIPS’NEWS' ?></button>
+        <?php if (!$nbElements): ?><span class="wp-badges-sous">Il faut au moins une contribution.</span><?php endif; ?>
+      </div>
+    </form>
+    <?php endif; ?>
+    <?php if ($generations): ?>
+    <ul class="wp-nl-generations">
+      <?php foreach ($generations as $g): ?>
+      <li>
+        <?php if ($g['statut'] === 'prete'): ?><span class="wip-badge wip-badge--succes">prête</span>
+        <?php elseif ($g['statut'] === 'en_cours'): ?><span class="wip-badge wip-badge--avertissement" data-en-cours="<?= (int) $g['id'] ?>">en cours…</span>
+        <?php else: ?><span class="wip-badge wip-badge--danger">échec</span><?php endif; ?>
+        <span><?= $e(nl_date_fr($g['demande_le'], true)) ?> · <?= $e($g['demande_par']) ?></span>
+        <?php if ($g['statut'] === 'prete'): ?><a class="wp-nl-lien-btn" href="/newsletters/generation.php?id=<?= (int) $g['id'] ?>">Voir</a><?php endif; ?>
+        <?php if ($g['statut'] === 'erreur' && $g['erreur']): ?><span class="wp-badges-sous wp-badges-danger"><?= $e($g['erreur']) ?></span><?php endif; ?>
+      </li>
+      <?php endforeach; ?>
+    </ul>
+    <?php endif; ?>
+  </section>
   <?php endif; ?>
 
   <?php if ($projets): ?>
@@ -428,6 +593,17 @@ portal_render_head(nl_edition_titre($edition));
   // Modifier / annuler
   document.querySelectorAll('[data-ouvrir]').forEach(function (b) { b.addEventListener('click', function () { var f = document.getElementById(b.dataset.ouvrir); f.hidden = !f.hidden; }); });
   document.querySelectorAll('[data-fermer]').forEach(function (b) { b.addEventListener('click', function () { document.getElementById(b.dataset.fermer).hidden = true; }); });
+  // Confirmation d'un bouton précis
+  document.querySelectorAll('[data-confirmer-clic]').forEach(function (b) { b.addEventListener('click', function (ev) { if (!confirm(b.dataset.confirmerClic)) ev.preventDefault(); }); });
+  // Génération en cours : on surveille l'état et on recharge quand c'est terminé
+  var suivi = document.querySelector('[data-en-cours]');
+  if (suivi) {
+    var tic = setInterval(function () {
+      fetch('/newsletters/generation.php?id=' + suivi.dataset.enCours + '&etat=1', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) {
+        if (j.statut !== 'en_cours') { clearInterval(tic); location.hash = 'generation'; location.reload(); }
+      }).catch(function () {});
+    }, 8000);
+  }
   // Confirmations
   document.querySelectorAll('form[data-confirmer]').forEach(function (f) { f.addEventListener('submit', function (ev) { if (!confirm(f.dataset.confirmer)) ev.preventDefault(); }); });
   // Copier un texte brut

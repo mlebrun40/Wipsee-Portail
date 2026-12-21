@@ -1,0 +1,278 @@
+[
+ {
+  "id": "NewsletterWips01",
+  "name": "WIPS'NEWS — génération IA (portail)",
+  "active": true,
+  "nodes": [
+   {
+    "id": "nl1",
+    "name": "Demande du portail",
+    "type": "n8n-nodes-base.webhook",
+    "typeVersion": 2,
+    "position": [
+     0,
+     0
+    ],
+    "webhookId": "5b0c7a5e-6f1e-4f8e-9a51-7d2f0e1c9a01",
+    "credentials": {
+     "httpHeaderAuth": {
+      "id": "PortailWipseeNl01",
+      "name": "Portail Wipsee (newsletters)"
+     }
+    },
+    "parameters": {
+     "httpMethod": "POST",
+     "path": "newsletter-wipsnews",
+     "authentication": "headerAuth",
+     "responseCode": 202,
+     "options": {}
+    }
+   },
+   {
+    "id": "nl2",
+    "name": "Préparer",
+    "type": "n8n-nodes-base.code",
+    "typeVersion": 2,
+    "position": [
+     240,
+     0
+    ],
+    "parameters": {
+     "jsCode": "// Prépare la requête envoyée à l'IA (OVHcloud AI Endpoints) à partir des contributions reçues du portail.\nconst d = $input.first().json.body || $input.first().json;\nconst projets = Array.isArray(d.projets) ? d.projets : [];\nconst net = t => String(t == null ? '' : t).replace(/\\r/g, '').trim();\n\nconst blocs = projets.map((p, i) => {\n  const lignes = [`### Projet ${i + 1} : ${net(p.nom)}`];\n  for (const x of p.elements || []) {\n    if (x.type === 'texte') lignes.push(`- TEXTE${x.titre ? ' « ' + net(x.titre) + ' »' : ''} (par ${net(x.auteur)}) :\\n${net(x.texte)}`);\n    else if (x.type === 'photo') lignes.push(`- PHOTO [${x.ref}]${x.legende ? ' légende : ' + net(x.legende) : ' (sans légende)'}${x.credit ? ' — © ' + net(x.credit) : ''}`);\n    else if (x.type === 'lien') lignes.push(`- LIEN [${x.ref}] ${net(x.url)}${x.titre ? ' — « ' + net(x.titre) + ' »' : ''}${x.description ? ' : ' + net(x.description) : ''}`);\n  }\n  return lignes.join('\\n');\n}).join('\\n\\n');\n\nconst ed = d.edition || {};\nconst systeme = `Tu es la rédactrice ou le rédacteur de la WIPS'NEWS, la newsletter mensuelle de la Maison de l'Europe des Landes WIPSEE (MDE40 WIPSEE), association d'éducation populaire et de mobilité européenne basée à Pontonx-sur-l'Adour (Landes).\nTu reçois les contributions brutes déposées par l'équipe, rangées par projet. Tu rédiges le contenu de l'édition de ${ed.mois_nom || ''} ${ed.annee || ''}.\n\nRÈGLES ABSOLUES\n- N'invente AUCUN fait, chiffre, date, nom, lieu ou partenaire absent des contributions. Si une information manque, n'en parle pas.\n- Français soigné, ton chaleureux, engagé et accessible, comme une association qui raconte son mois. Phrases courtes. Pas de jargon administratif.\n- Écriture inclusive légère quand c'est naturel (« habitantes et habitants », « celles et ceux »), jamais de point médian.\n- Chaque article : un titre accrocheur en casse normale, il sera mis en majuscules à la mise en page (style « Forum national de l'ESS à Niort, l'envie de faire ensemble ! »), puis 40 à 110 mots qui racontent ce qui s'est passé et pourquoi c'est important.\n- Un projet = en général un article. Regroupe dans « en_bref » les contributions trop maigres pour un article (une phrase chacune, avec un début en gras).\n- Les événements FUTURS annoncés dans les contributions vont dans « a_venir » (date telle qu'écrite, lieu s'il est donné).\n- Photos et liens : utilise UNIQUEMENT les références fournies entre crochets (ex. \"photo3\", \"lien1\"), chacune une seule fois, dans l'article du projet d'où elle vient. Mets en premier la photo la plus parlante.\n- « a_la_une » : l'article le plus fort du mois (ou null). Il ne doit pas être répété dans « articles ».\n- L'édito (3 à 6 phrases + 0 à 3 points forts) introduit le mois, met en avant 1 à 3 temps forts réellement présents dans les contributions et remercie l'équipe et les partenaires.${d.signature_edito ? '' : ' Pas de signature.'}\n- « objet » : objet de mail de 40 à 70 caractères, qui donne envie d'ouvrir. « preheader » : une phrase de 60 à 110 caractères.\n\nRÉPONDS UNIQUEMENT par un objet JSON valide, sans texte autour, de la forme :\n{\"objet\":\"\",\"preheader\":\"\",\"edito\":{\"paragraphes\":[\"\"],\"points\":[{\"gras\":\"\",\"texte\":\"\"}],\"conclusion\":\"\"},\n \"a_la_une\":{\"projet\":\"\",\"titre\":\"\",\"texte\":\"\",\"photos\":[\"photo1\"],\"liens\":[\"lien1\"]},\n \"articles\":[{\"projet\":\"\",\"titre\":\"\",\"texte\":\"\",\"photos\":[],\"liens\":[]}],\n \"en_bref\":{\"titre\":\"\",\"intro\":\"\",\"points\":[{\"gras\":\"\",\"texte\":\"\"}]},\n \"a_venir\":[{\"titre\":\"\",\"date\":\"\",\"texte\":\"\",\"lieu\":\"\"}]}\n« texte » des articles : paragraphes séparés par une ligne vide, **gras** autorisé avec parcimonie. Mets null pour a_la_une ou en_bref s'il n'y a pas de matière, [] pour a_venir.`;\n\nconst contenu = `ÉDITION : ${net(ed.titre)} (${ed.mois_nom || ''} ${ed.annee || ''})\n${ed.consignes ? 'Consignes données à l\\'équipe : ' + net(ed.consignes) + '\\n' : ''}${d.consignes_ia ? 'CONSIGNES DE LA PERSONNE QUI DEMANDE LA MISE EN FORME (à respecter) : ' + net(d.consignes_ia) + '\\n' : ''}\nCONTRIBUTIONS :\n\n${blocs}`;\n\nreturn [{ json: { systeme, contenu } }];\n"
+    }
+   },
+   {
+    "id": "nl3",
+    "name": "Rédaction IA",
+    "type": "@n8n/n8n-nodes-langchain.chainLlm",
+    "typeVersion": 1.9,
+    "position": [
+     480,
+     0
+    ],
+    "retryOnFail": true,
+    "maxTries": 2,
+    "waitBetweenTries": 5000,
+    "onError": "continueErrorOutput",
+    "parameters": {
+     "promptType": "define",
+     "text": "={{ $json.contenu }}",
+     "needsFallback": true,
+     "messages": {
+      "messageValues": [
+       {
+        "message": "={{ $json.systeme }}"
+       }
+      ]
+     },
+     "batching": {}
+    }
+   },
+   {
+    "id": "nl4",
+    "name": "DeepSeek V4.1 Flash (OVH)",
+    "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+    "typeVersion": 1.3,
+    "position": [
+     400,
+     220
+    ],
+    "credentials": {
+     "openAiApi": {
+      "id": "OvhOpenAiCompat1",
+      "name": "OVH AI Endpoints (compatible OpenAI)"
+     }
+    },
+    "parameters": {
+     "model": {
+      "__rl": true,
+      "value": "DeepSeek-V4.1-Flash-1017",
+      "mode": "id"
+     },
+     "responsesApiEnabled": false,
+     "options": {
+      "maxTokens": 12000,
+      "responseFormat": "json_object",
+      "temperature": 0.4,
+      "timeout": 300000,
+      "maxRetries": 2
+     }
+    }
+   },
+   {
+    "id": "nl5",
+    "name": "Qwen3.5 397B secours (OVH)",
+    "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+    "typeVersion": 1.3,
+    "position": [
+     580,
+     220
+    ],
+    "credentials": {
+     "openAiApi": {
+      "id": "OvhOpenAiCompat1",
+      "name": "OVH AI Endpoints (compatible OpenAI)"
+     }
+    },
+    "parameters": {
+     "model": {
+      "__rl": true,
+      "value": "Qwen3.5-397B-A17B",
+      "mode": "id"
+     },
+     "responsesApiEnabled": false,
+     "options": {
+      "maxTokens": 12000,
+      "responseFormat": "json_object",
+      "temperature": 0.4,
+      "timeout": 300000,
+      "maxRetries": 2
+     }
+    }
+   },
+   {
+    "id": "nl6",
+    "name": "Mise en page WIPS'NEWS",
+    "type": "n8n-nodes-base.code",
+    "typeVersion": 2,
+    "position": [
+     800,
+     0
+    ],
+    "parameters": {
+     "jsCode": "// Met en page la WIPS'NEWS (HTML d'e-mail, d'après le modèle Canva « Newsletter - Proposition de modèle »)\n// à partir de la réponse JSON de l'IA, puis prépare le retour vers le portail.\nconst d = $('Demande du portail').first().json.body;\nconst rep = $input.first().json;\nconst retour = { generation_id: d.generation_id, jeton: d.jeton, retour_url: d.retour_url };\n\ntry {\n  // ── Lecture de la réponse de l'IA ──\n  let r;\n  if (rep.error) throw new Error('IA indisponible : ' + (rep.error.message || JSON.stringify(rep.error)));\n  let brut = typeof rep.text === 'string' ? rep.text : JSON.stringify(rep.text || rep.output || '');\n  brut = brut.replace(/^\\s*```(?:json)?/i, '').replace(/```\\s*$/, '').trim();\n  r = JSON.parse(brut.slice(brut.indexOf('{'), brut.lastIndexOf('}') + 1));\n\n  // ── Charte (couleurs du modèle Canva / design system Wipsee) ──\n  const C = { petrole: '#4F7E7D', petroleFonce: '#3F6766', ocre: '#D7AA31', ocreTexte: '#8A6A12', encre: '#1E2B2A', gris: '#52615F', creme: '#FBF8F1', fond: '#F1F3F2', bord: '#E3E7E5', blanc: '#FFFFFF' };\n  const POLICE = \"'Dosis','Trebuchet MS',Arial,Helvetica,sans-serif\";\n  const TEXTE = \"Arial,Helvetica,sans-serif\";\n  const CONTACT = { mail: 'contact@maison-europe-wipsee.fr', tel: '06 49 87 17 36', adresse: '5 rue de Lesbordes, 40465 Pontonx-sur-l’Adour', site: 'https://www.maison-europe-wipsee.fr' };\n  const LOGO = d.logo || 'https://cdn.jsdelivr.net/gh/MDE40-Wipsee/Wipsee-Design-System@v1.0.0/assets/logos/wipsee-logo-horizontal.png';\n\n  const e = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\n  const MAJ = t => String(t || '').toLocaleUpperCase('fr-FR');\n  const lien2 = (g, t) => (g ? '<strong>' + e(g) + '</strong>' + (/^\\s*[:,.;!?]/.test(t || '') ? '' : ' : ') : '');\n  const enrichi = t => e(t).replace(/\\*\\*(.+?)\\*\\*/g, '<strong>$1</strong>');\n  const paras = (t, coul, taille) => String(t || '').split(/\\n\\s*\\n/).map(x => x.trim()).filter(Boolean)\n    .map(x => `<p style=\"margin:0 0 12px;font-family:${TEXTE};font-size:${taille || 15}px;line-height:1.6;color:${coul || C.encre};\">${enrichi(x).replace(/\\n/g, '<br>')}</p>`).join('');\n\n  // Références photos / liens fournies par le portail\n  const photos = {}, liens = {};\n  for (const p of d.projets || []) for (const x of p.elements || []) {\n    if (x.type === 'photo') photos[x.ref] = x;\n    if (x.type === 'lien') liens[x.ref] = x;\n  }\n  const utilisees = new Set();\n  const prendre = (refs, table) => (Array.isArray(refs) ? refs : []).filter(k => table[k] && !utilisees.has(k)).map(k => { utilisees.add(k); return table[k]; });\n\n  const img = (p, largeur, rayon) => `<img src=\"${e(p.url)}\" alt=\"${e(p.legende || '')}\" width=\"${largeur}\" style=\"display:block;width:100%;max-width:${largeur}px;height:auto;border:0;border-radius:${rayon || 12}px;\">`;\n  const legende = p => (p.legende || p.credit) ? `<p style=\"margin:6px 0 0;font-family:${TEXTE};font-size:12px;line-height:1.4;color:${C.gris};\">${e(p.legende)}${p.credit ? ' <span style=\"color:#8A9593;\">© ' + e(p.credit) + '</span>' : ''}</p>` : '';\n  const boutonsLiens = (ls, clair) => ls.map(l => `<p style=\"margin:10px 0 0;\"><a href=\"${e(l.url)}\" style=\"font-family:${TEXTE};font-size:14px;font-weight:bold;color:${clair ? C.blanc : C.petrole};text-decoration:underline;text-decoration-color:${C.ocre};\">→ ${e(l.titre || l.description || l.url)}</a></p>`).join('');\n  const titreSection = t => `<tr><td class=\"wn-pad\" style=\"padding:30px 32px 12px;\"><h2 style=\"margin:0;font-family:${POLICE};font-size:21px;line-height:1.3;font-weight:700;color:${C.petrole};\">${e(t)}</h2></td></tr>`;\n\n  // ── Article : carte pétrole + photo (côté alterné), comme dans le modèle ──\n  let n = 0;\n  const article = (a, une) => {\n    const ph = prendre(a.photos, photos), ls = prendre(a.liens, liens);\n    const gauche = n++ % 2 === 0;\n    const carte = `<td class=\"wn-col\" valign=\"top\" style=\"background:${C.petrole};border-radius:14px;padding:22px 22px 14px;\">\n        ${une ? `<p style=\"margin:0 0 8px;font-family:${POLICE};font-size:12px;letter-spacing:2px;font-weight:700;color:${C.ocre};\">À LA UNE</p>` : ''}\n        <h3 style=\"margin:0 0 10px;font-family:${POLICE};font-size:${une ? 20 : 17}px;line-height:1.3;font-weight:700;color:${C.blanc};\">${e(MAJ(a.titre))}</h3>\n        ${paras(a.texte, C.blanc, 14)}${boutonsLiens(ls, true)}</td>`;\n    let bloc;\n    if (ph.length && !une) {\n      const photo = `<td class=\"wn-col\" valign=\"top\" width=\"230\" style=\"width:230px;\">${img(ph[0], 230)}${legende(ph[0])}</td>`;\n      bloc = `<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr>${gauche ? carte + '<td class=\"wn-sep\" width=\"16\" style=\"width:16px;\"></td>' + photo : photo + '<td class=\"wn-sep\" width=\"16\" style=\"width:16px;\"></td>' + carte}</tr></table>`;\n    } else if (ph.length) {\n      bloc = `${img(ph[0], 536)}${legende(ph[0])}<div style=\"height:14px;\"></div><table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr>${carte}</tr></table>`;\n    } else {\n      bloc = `<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr>${carte}</tr></table>`;\n    }\n    const autres = ph.slice(1, 3);\n    if (autres.length) {\n      bloc += `<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin-top:14px;\"><tr>${autres.map((p, i) => `${i ? '<td class=\"wn-sep\" width=\"16\" style=\"width:16px;\"></td>' : ''}<td class=\"wn-col\" valign=\"top\" width=\"${autres.length > 1 ? 260 : 536}\">${img(p, autres.length > 1 ? 260 : 536)}${legende(p)}</td>`).join('')}</tr></table>`;\n    }\n    return `<tr><td class=\"wn-pad\" style=\"padding:10px 32px 18px;\">${bloc}</td></tr>`;\n  };\n\n  // ── En-tête : logo, photo, carte « WIPS'NEWS / MOIS – ANNÉE » ──\n  const mois = String(d.edition.mois_nom || '').toUpperCase(), annee = String(d.edition.annee || '');\n  const espace = s => s.split('').join(' ');\n  const une = r.a_la_une && r.a_la_une.titre ? r.a_la_une : null;\n  const refsUne = une && Array.isArray(une.photos) ? une.photos : [];\n  // Bandeau : uniquement une photo paysage (une photo portrait ferait un bandeau démesuré), de préférence celle de la une\n  const paysage = p => p && p.largeur > 0 && p.largeur >= p.hauteur * 1.25;\n  const photoEntete = refsUne.map(k => photos[k]).find(paysage) || Object.values(photos).find(paysage);\n  const entete = `\n  <tr><td align=\"center\" style=\"padding:26px 32px 18px;\"><img src=\"${e(LOGO)}\" alt=\"Maison de l'Europe des Landes WIPSEE\" width=\"170\" style=\"display:block;width:170px;height:auto;border:0;\"></td></tr>\n  ${photoEntete ? `<tr><td style=\"padding:0;\"><img src=\"${e(photoEntete.url)}\" alt=\"\" width=\"600\" style=\"display:block;width:100%;max-width:600px;height:auto;border:0;\"></td></tr>` : ''}\n  <tr><td class=\"wn-pad\" style=\"padding:${photoEntete ? '20px 48px 0' : '34px 48px'};${photoEntete ? '' : 'background:' + C.petrole + ';'}\"><table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr>\n    <td align=\"center\" style=\"background:${C.blanc};border-radius:18px;padding:22px 18px 20px;${photoEntete ? 'border:1px solid ' + C.bord + ';' : ''}\">\n      <p class=\"wn-titre\" style=\"margin:0;font-family:${POLICE};font-size:46px;line-height:1.05;font-weight:800;color:${C.ocre};letter-spacing:1px;\">WIPS’NEWS</p>\n      <p class=\"wn-mois\" style=\"margin:10px 0 0;font-family:${POLICE};font-size:18px;font-weight:700;color:${C.encre};letter-spacing:2px;\">${e(espace(mois))} – ${e(espace(annee))}</p>\n    </td></tr></table></td></tr>`;\n\n  // ── Édito ──\n  const ed = r.edito || {};\n  const points = (ed.points || []).filter(p => p && (p.gras || p.texte));\n  const edito = `\n  <tr><td style=\"padding:30px 32px 6px;\" align=\"center\"><h2 style=\"margin:0;font-family:${POLICE};font-size:20px;font-weight:700;color:${C.encre};\">L’édito :</h2></td></tr>\n  <tr><td class=\"wn-pad\" style=\"padding:8px 32px 10px;\"><table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr>\n    <td valign=\"top\" width=\"34\" style=\"width:34px;font-family:Georgia,serif;font-size:46px;line-height:1;color:${C.encre};\">“</td>\n    <td valign=\"top\" style=\"padding:6px 4px 0;\">\n      ${(ed.paragraphes || []).map(p => paras(p, C.encre, 15)).join('')}\n      ${points.length ? `<ul style=\"margin:0 0 12px;padding-left:20px;\">${points.map(p => `<li style=\"margin:0 0 6px;font-family:${TEXTE};font-size:15px;line-height:1.55;color:${C.encre};\">${lien2(p.gras, p.texte)}${enrichi(p.texte)}</li>`).join('')}</ul>` : ''}\n      ${ed.conclusion ? paras(ed.conclusion, C.encre, 15) : ''}\n      ${d.signature_edito ? `<p style=\"margin:4px 0 0;font-family:${TEXTE};font-size:16px;font-weight:bold;color:${C.encre};\">— ${e(d.signature_edito)}</p>` : ''}\n    </td>\n    <td valign=\"bottom\" width=\"34\" style=\"width:34px;font-family:Georgia,serif;font-size:46px;line-height:1;color:${C.encre};text-align:right;\">”</td>\n  </tr></table></td></tr>`;\n\n  // ── Articles ──\n  let corps = '';\n  if (une) corps += titreSection(une.projet || 'À la une') + article(une, true);\n  for (const a of (r.articles || []).filter(a => a && a.titre)) corps += article(a, false);\n\n  // ── En bref ──\n  const eb = r.en_bref && (r.en_bref.points || []).length ? r.en_bref : null;\n  const enBref = eb ? `\n  <tr><td class=\"wn-pad\" style=\"padding:12px 32px 18px;\"><table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr><td style=\"background:${C.creme};border:1px solid ${C.bord};border-radius:14px;padding:22px 24px 12px;\">\n    <p style=\"margin:0 0 4px;font-family:${POLICE};font-size:13px;letter-spacing:2px;font-weight:700;color:${C.ocreTexte};\">EN BREF</p>\n    ${eb.titre ? `<h3 style=\"margin:0 0 8px;font-family:${POLICE};font-size:18px;font-weight:700;color:${C.petrole};\">${e(eb.titre)}</h3>` : ''}\n    ${eb.intro ? paras(eb.intro, C.encre, 14) : ''}\n    <ul style=\"margin:0 0 10px;padding-left:20px;\">${eb.points.map(p => `<li style=\"margin:0 0 8px;font-family:${TEXTE};font-size:14px;line-height:1.55;color:${C.encre};\">${p.gras ? '<strong>' + e(p.gras) + '</strong> : ' : ''}${enrichi(p.texte)}</li>`).join('')}</ul>\n  </td></tr></table></td></tr>` : '';\n\n  // ── À venir ──\n  const av = (r.a_venir || []).filter(x => x && x.titre);\n  const aVenir = av.length ? titreSection('À venir') + `<tr><td class=\"wn-pad\" style=\"padding:0 32px 18px;\">${av.map(x => `\n    <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:0 0 12px;\"><tr>\n      <td width=\"6\" style=\"width:6px;background:${C.ocre};border-radius:3px;\"></td>\n      <td style=\"padding:4px 0 4px 16px;\">\n        ${x.date ? `<p style=\"margin:0;font-family:${POLICE};font-size:13px;font-weight:700;letter-spacing:1px;color:${C.ocreTexte};text-transform:uppercase;\">${e(x.date)}</p>` : ''}\n        <p style=\"margin:2px 0 4px;font-family:${POLICE};font-size:17px;font-weight:700;color:${C.encre};\">${e(MAJ(x.titre))}</p>\n        ${x.texte ? `<p style=\"margin:0;font-family:${TEXTE};font-size:14px;line-height:1.5;color:${C.encre};\">${enrichi(x.texte)}</p>` : ''}\n        ${x.lieu ? `<p style=\"margin:4px 0 0;font-family:${TEXTE};font-size:13px;color:${C.gris};\">Lieu : ${e(x.lieu)}</p>` : ''}\n      </td></tr></table>`).join('')}</td></tr>` : '';\n\n  // ── Pied : merci + contact ──\n  const pied = `\n  <tr><td style=\"padding:24px 32px 8px;\" align=\"center\">\n    <h2 style=\"margin:0 0 8px;font-family:${POLICE};font-size:21px;font-weight:700;color:${C.petrole};\">Merci !</h2>\n    <p style=\"margin:0 0 16px;font-family:${TEXTE};font-size:14px;line-height:1.6;color:${C.encre};\">Cette newsletter est le fruit du travail collectif des salariés, des volontaires et des bénévoles de la Maison de l’Europe des Landes WIPSEE. Merci à toutes celles et ceux qui y contribuent !</p>\n    <table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\"><tr><td style=\"background:${C.ocre};border-radius:999px;\"><a href=\"mailto:${CONTACT.mail}\" style=\"display:inline-block;padding:12px 28px;font-family:${POLICE};font-size:16px;font-weight:700;color:${C.encre};text-decoration:none;\">Nous écrire !</a></td></tr></table>\n  </td></tr>\n  <tr><td style=\"padding:22px 32px 26px;background:${C.petrole};\" align=\"center\">\n    <p style=\"margin:0;font-family:${TEXTE};font-size:13px;line-height:1.7;color:${C.blanc};\"><strong>Maison de l’Europe des Landes WIPSEE</strong><br>${e(CONTACT.adresse)}<br><a href=\"mailto:${CONTACT.mail}\" style=\"color:${C.blanc};\">${CONTACT.mail}</a> · ${CONTACT.tel}</p>\n  </td></tr>`;\n\n  const objet = String(r.objet || `WIPS’NEWS — ${d.edition.mois_nom} ${annee}`).slice(0, 200);\n  const html = `<!doctype html>\n<html lang=\"fr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>${e(objet)}</title>\n<link href=\"https://fonts.googleapis.com/css2?family=Dosis:wght@500;700;800&display=swap\" rel=\"stylesheet\">\n<style>body{margin:0;padding:0;background:${C.fond};}img{-ms-interpolation-mode:bicubic;}@media (max-width:620px){.wn-page{width:100%!important;border-radius:0!important;}.wn-pad{padding-left:16px!important;padding-right:16px!important;}.wn-titre{font-size:34px!important;}.wn-mois{font-size:14px!important;letter-spacing:1px!important;}.wn-col{display:block!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important;}.wn-col img{max-width:100%!important;}.wn-sep{display:none!important;}.wn-col+.wn-sep+.wn-col,.wn-sep+.wn-col{margin-top:14px!important;}}</style></head>\n<body style=\"margin:0;padding:0;background:${C.fond};\">\n<span style=\"display:none!important;opacity:0;color:${C.fond};font-size:1px;line-height:1px;max-height:0;overflow:hidden;\">${e(r.preheader || '')}</span>\n<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:${C.fond};\"><tr><td align=\"center\" style=\"padding:24px 0;\">\n<table role=\"presentation\" class=\"wn-page\" width=\"600\" cellpadding=\"0\" cellspacing=\"0\" style=\"width:600px;max-width:600px;background:${C.blanc};border-radius:16px;overflow:hidden;\">\n${entete}${edito}${corps}${enBref}${aVenir}${pied}\n</table></td></tr></table></body></html>`;\n\n  // ── Version texte ──\n  const sansMd = t => String(t || '').replace(/\\*\\*(.+?)\\*\\*/g, '$1');\n  const T = [`WIPS'NEWS — ${d.edition.mois_nom} ${annee}`.toUpperCase(), '', \"L'ÉDITO\", ...(ed.paragraphes || []).map(sansMd), ...points.map(p => `• ${p.gras ? p.gras + ' : ' : ''}${sansMd(p.texte)}`), sansMd(ed.conclusion), d.signature_edito ? '— ' + d.signature_edito : ''];\n  for (const a of [une, ...(r.articles || [])].filter(a => a && a.titre)) T.push('', MAJ(a.titre), sansMd(a.texte));\n  if (eb) T.push('', 'EN BREF' + (eb.titre ? ' — ' + eb.titre : ''), sansMd(eb.intro), ...eb.points.map(p => `• ${p.gras ? p.gras + ' : ' : ''}${sansMd(p.texte)}`));\n  if (av.length) T.push('', 'À VENIR', ...av.map(x => `• ${x.date ? x.date + ' — ' : ''}${x.titre}${x.texte ? ' : ' + sansMd(x.texte) : ''}${x.lieu ? ' (' + x.lieu + ')' : ''}`));\n  T.push('', 'Maison de l’Europe des Landes WIPSEE — ' + CONTACT.adresse, CONTACT.mail + ' — ' + CONTACT.tel);\n  const texte = T.filter(x => x !== undefined && x !== null).join('\\n').replace(/\\n{3,}/g, '\\n\\n').trim();\n\n  return [{ json: { ...retour, statut: 'prete', objet, html, texte, modele: rep.modele || 'OVHcloud AI Endpoints' } }];\n} catch (x) {\n  return [{ json: { ...retour, statut: 'erreur', erreur: String(x.message || x).slice(0, 900) } }];\n}\n"
+    }
+   },
+   {
+    "id": "nl7",
+    "name": "Renvoyer au portail",
+    "type": "n8n-nodes-base.httpRequest",
+    "typeVersion": 4.2,
+    "position": [
+     1040,
+     0
+    ],
+    "credentials": {
+     "httpHeaderAuth": {
+      "id": "PortailWipseeNl01",
+      "name": "Portail Wipsee (newsletters)"
+     }
+    },
+    "retryOnFail": true,
+    "maxTries": 3,
+    "waitBetweenTries": 5000,
+    "parameters": {
+     "method": "POST",
+     "url": "={{ $json.retour_url }}",
+     "authentication": "genericCredentialType",
+     "genericAuthType": "httpHeaderAuth",
+     "sendBody": true,
+     "specifyBody": "json",
+     "jsonBody": "={{ JSON.stringify({ generation_id: $json.generation_id, jeton: $json.jeton, statut: $json.statut, objet: $json.objet || '', html: $json.html || '', texte: $json.texte || '', modele: $json.modele || '', erreur: $json.erreur || '' }) }}",
+     "options": {
+      "timeout": 30000
+     }
+    }
+   },
+   {
+    "id": "nl8",
+    "name": "Note",
+    "type": "n8n-nodes-base.stickyNote",
+    "typeVersion": 1,
+    "position": [
+     0,
+     -260
+    ],
+    "parameters": {
+     "width": 1100,
+     "height": 220,
+     "content": "## WIPS'NEWS : génération IA pour le portail (21/12/2026)\n1. **Demande du portail** : POST /webhook/newsletter-wipsnews envoyé par portail.maison-europe-wipsee.fr (bouton « Générer la WIPS'NEWS »), en-tête X-Wipsee-Cle (identifiant « Portail Wipsee (newsletters) »). Réponse 202 immédiate.\n2. **Préparer** → **Rédaction IA** (OVHcloud AI Endpoints, UE : DeepSeek V4.1 Flash, secours Qwen3.5) → JSON (édito, à la une, articles, en bref, à venir).\n3. **Mise en page** : HTML d'e-mail d'après le modèle Canva « Newsletter - Proposition de modèle » (WIPS'NEWS, pétrole/ocre, Dosis). Photos = URL signées du portail.\n4. **Renvoyer au portail** : POST retour_url (/newsletters/api/generation.php) avec la même clé + jeton à usage unique. Erreurs IA → statut « erreur » renvoyé aussi."
+    }
+   }
+  ],
+  "connections": {
+   "Demande du portail": {
+    "main": [
+     [
+      {
+       "node": "Préparer",
+       "type": "main",
+       "index": 0
+      }
+     ]
+    ]
+   },
+   "Préparer": {
+    "main": [
+     [
+      {
+       "node": "Rédaction IA",
+       "type": "main",
+       "index": 0
+      }
+     ]
+    ]
+   },
+   "Rédaction IA": {
+    "main": [
+     [
+      {
+       "node": "Mise en page WIPS'NEWS",
+       "type": "main",
+       "index": 0
+      }
+     ],
+     [
+      {
+       "node": "Mise en page WIPS'NEWS",
+       "type": "main",
+       "index": 0
+      }
+     ]
+    ]
+   },
+   "DeepSeek V4.1 Flash (OVH)": {
+    "ai_languageModel": [
+     [
+      {
+       "node": "Rédaction IA",
+       "type": "ai_languageModel",
+       "index": 0
+      }
+     ]
+    ]
+   },
+   "Qwen3.5 397B secours (OVH)": {
+    "ai_languageModel": [
+     [
+      {
+       "node": "Rédaction IA",
+       "type": "ai_languageModel",
+       "index": 1
+      }
+     ]
+    ]
+   },
+   "Mise en page WIPS'NEWS": {
+    "main": [
+     [
+      {
+       "node": "Renvoyer au portail",
+       "type": "main",
+       "index": 0
+      }
+     ]
+    ]
+   }
+  },
+  "settings": {
+   "executionOrder": "v1",
+   "timezone": "Europe/Paris",
+   "saveDataSuccessExecution": "all",
+   "saveDataErrorExecution": "all",
+   "saveManualExecutions": false,
+   "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {}
+ }
+]

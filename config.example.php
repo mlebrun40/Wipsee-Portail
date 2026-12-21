@@ -7,7 +7,7 @@
 // ── Identité & Design System Wipsee ──────────────────────────
 define('APP_NAME',    "Maison de l'Europe des Landes — Wipsee");
 define('APP_SHORT',   'Portail Wipsee');
-define('APP_VERSION', '2.5.0');
+define('APP_VERSION', '2.6.0');
 define('APP_URL',     'https://portail.maison-europe-wipsee.fr');
 define('MAIL_DOMAIN', 'maison-europe-wipsee.fr');
 
@@ -75,9 +75,20 @@ define('BADGES_REPLY_TO',  'contact@maison-europe-wipsee.fr');
 
 // ── Préparation des newsletters (/newsletters/) ──
 // Ouvrir / clôturer une édition, réorganiser, modifier toute contribution (+ admins du portail)
-define('NEWSLETTERS_GESTION_ROLES', ['groupe:newsletters', 'groupe:administration']);
+define('NEWSLETTERS_GESTION_ROLES', ['groupe:administration']);
 // Qui peut contribuer ([] = toute personne connectée au portail)
 define('NEWSLETTERS_CONTRIBUTEURS_ROLES', []);
+// Destinataires des mails (ouverture, rappel, relances) : membres de ces groupes Keycloak (wipsee-interne)
+define('NEWSLETTERS_EQUIPE_GROUPES', ['Personnes travaillant chez Wipsee']);
+// Lecture de l'annuaire : client Keycloak confidentiel à compte de service (rôles view-users + query-groups)
+define('NEWSLETTERS_ANNUAIRE_CLIENT_ID', 'portail-wipsee-annuaire');
+define('NEWSLETTERS_ANNUAIRE_SECRET', '');            // secret : config.php de prod uniquement
+// Rappel automatique (outils/newsletters-rappels.php, planifié chaque jour) : N jours avant la date limite,
+// aux personnes qui n'ont encore rien déposé
+define('NEWSLETTERS_RAPPEL_JOURS', 3);
+// Génération WIPS'NEWS par l'IA (n8n) : webhook appelé, clé partagée (en-tête X-Wipsee-Cle dans les deux sens)
+define('NEWSLETTERS_GENERATION_WEBHOOK', 'https://automatisations.maison-europe-wipsee.fr/webhook/newsletter-wipsnews');
+define('NEWSLETTERS_GENERATION_CLE', '');             // clé : config.php de prod + identifiant n8n seulement
 
 // ── Droits administrateurs du portail (gérer la grille d'applications & le journal) ──
 define('ADMIN_ROLES',  ['admin', 'google-admin', 'portail-admin']);

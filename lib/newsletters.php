@@ -5,8 +5,10 @@
 //  Une édition par mois → plusieurs projets → éléments (texte, photo, lien).
 //  Contribution : toute l'équipe connectée (NEWSLETTERS_CONTRIBUTEURS_ROLES, vide = tout le monde),
 //    tant que l'édition est « ouverte » ; chacun modifie ses propres éléments.
-//  Gestion : NEWSLETTERS_GESTION_ROLES (défaut groupe:newsletters + groupe:administration) et admins :
+//  Gestion : NEWSLETTERS_GESTION_ROLES (défaut groupe:administration) et admins :
 //    ouvrir / clôturer une édition, réorganiser, modifier ou supprimer tout élément.
+//  v2.6.0 : mails à l'équipe (ouverture, rappel avant la date limite, relances individuelles)
+//    et génération WIPS'NEWS par l'IA via n8n — voir lib/newsletters-equipe.php.
 //
 //  Stockage : data/newsletters/newsletters.sqlite + data/newsletters/photos/
 // ============================================================
@@ -39,7 +41,7 @@ function nl_peut_gerer(?array $user): bool
     if (portal_is_admin($user)) {
         return true;
     }
-    $roles = defined('NEWSLETTERS_GESTION_ROLES') ? NEWSLETTERS_GESTION_ROLES : ['groupe:newsletters', 'groupe:administration'];
+    $roles = defined('NEWSLETTERS_GESTION_ROLES') ? NEWSLETTERS_GESTION_ROLES : ['groupe:administration'];
     return count(array_intersect($roles, nl_roles($user))) > 0;
 }
 
@@ -136,9 +138,42 @@ CREATE TABLE IF NOT EXISTS elements (
   cree_le     TEXT NOT NULL,
   modifie_le  TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS envois (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  edition_id  INTEGER NOT NULL REFERENCES editions(id) ON DELETE CASCADE,
+  email       TEXT NOT NULL,
+  nom         TEXT NOT NULL DEFAULT '',
+  type        TEXT NOT NULL,                       -- ouverture | rappel | relance
+  message     TEXT NOT NULL DEFAULT '',
+  envoye_le   TEXT NOT NULL,
+  par         TEXT NOT NULL DEFAULT '',            -- vide = envoi automatique
+  erreur      TEXT
+);
+CREATE TABLE IF NOT EXISTS generations (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  edition_id  INTEGER NOT NULL REFERENCES editions(id) ON DELETE CASCADE,
+  jeton       TEXT NOT NULL,
+  statut      TEXT NOT NULL DEFAULT 'en_cours',    -- en_cours | prete | erreur
+  consignes   TEXT NOT NULL DEFAULT '',
+  signature   TEXT NOT NULL DEFAULT '',
+  demande_le  TEXT NOT NULL,
+  demande_par TEXT NOT NULL DEFAULT '',
+  termine_le  TEXT,
+  objet       TEXT NOT NULL DEFAULT '',
+  html        TEXT NOT NULL DEFAULT '',
+  texte       TEXT NOT NULL DEFAULT '',
+  modele      TEXT NOT NULL DEFAULT '',
+  erreur      TEXT
+);
+CREATE INDEX IF NOT EXISTS envois_edition ON envois(edition_id, email);
+CREATE INDEX IF NOT EXISTS generations_edition ON generations(edition_id, id);
 CREATE INDEX IF NOT EXISTS projets_edition ON projets(edition_id, ordre);
 CREATE INDEX IF NOT EXISTS elements_projet ON elements(projet_id, ordre);
 SQL);
+    $cols = array_column($pdo->query('PRAGMA table_info(editions)')->fetchAll(), 'name');
+    if (!in_array('rappel_envoye_le', $cols, true)) {
+        $pdo->exec('ALTER TABLE editions ADD COLUMN rappel_envoye_le TEXT');
+    }
     return $pdo;
 }
 
@@ -618,3 +653,5 @@ function nl_toast(string $flash): void
     echo '<div id="wp-toast" class="wp-toast" role="status"' . ($flash === '' ? ' hidden' : '') . '>' . htmlspecialchars($flash) . '</div>';
     echo '<script>(function(){var t=document.getElementById("wp-toast");if(t&&!t.hidden)setTimeout(function(){t.hidden=true;},4500);})();</script>';
 }
+
+require_once __DIR__ . '/newsletters-equipe.php';
