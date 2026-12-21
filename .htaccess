@@ -4,3 +4,22 @@ Options -Indexes
 <FilesMatch "^(config(\.example)?\.php|README\.md|CLAUDE\.md|\..*)$">
     Require all denied
 </FilesMatch>
+
+# ── Adresses (v2.11.0) ──────────────────────────────────────────────
+#  /          page d'accueil publique (accueil/index.php)
+#  /equipe/…  espace de l'équipe : servi par les mêmes fichiers (/equipe/docs/ → docs/…)
+#  Anciennes adresses de l'équipe (/docs/, /admin/…) : redirection 301 (règles dans chaque dossier).
+#  Restent à la racine : /rdv/, /candidature/, /sso/ (déclaré dans Keycloak), /api/, /assets/,
+#  pages publiques des badges (/badges/v/, /badges/r/, /badges/media.php) et images des newsletters.
+RewriteEngine On
+RewriteCond %{ENV:REDIRECT_STATUS} ^$
+RewriteCond %{QUERY_STRING} (^|&)(logout|drive)=
+RewriteRule ^$ /equipe/ [R=302,L,QSA]
+RewriteRule ^$ accueil/index.php [L]
+RewriteCond %{ENV:REDIRECT_STATUS} ^$
+RewriteRule ^accueil/?$ / [R=301,L]
+RewriteCond %{ENV:REDIRECT_STATUS} ^$
+RewriteRule ^index\.php$ /equipe/ [R=301,L,QSA]
+RewriteRule ^equipe$ /equipe/ [R=301,L,QSA]
+RewriteRule ^equipe/$ index.php [L,QSA]
+RewriteRule ^equipe/(.+)$ $1 [L,QSA]

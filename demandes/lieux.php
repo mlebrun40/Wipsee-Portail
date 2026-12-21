@@ -6,7 +6,7 @@
 require_once dirname(__DIR__) . '/lib/demandes.php';
 
 portal_start_session();
-$user = demandes_require_gestion('/demandes/lieux.php');
+$user = demandes_require_gestion('/equipe/demandes/lieux.php');
 $csrf = portal_csrf_token('demandes_csrf');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -114,10 +114,10 @@ portal_render_head('Projets de mobilité');
               <td><strong><?= $e($l['nom']) ?></strong><?= $l['discover_eu'] ? ' <span class="wip-badge wip-badge--info">Discover EU</span>' : '' ?><?php if ($l['description'] !== ''): ?><br><span class="wp-badges-sous"><?= $e(mb_strimwidth($l['description'], 0, 140, '…')) ?></span><?php endif; ?></td>
               <td class="wp-dem-nowrap"><?= $e(trim(demandes_date_fr($l['date_debut']) . ($l['date_fin'] ? ' → ' . demandes_date_fr($l['date_fin']) : ''))) ?: '—' ?></td>
               <td><?php $docs = demandes_lieu_documents((int) $l['id']); ?><?= $docs ? $e(implode(', ', array_column($docs, 'nom'))) : '<span class="wp-badges-sous">—</span>' ?></td>
-              <td><?= $n ? '<a href="/demandes/?g=candidatures&amp;lieu=' . (int) $l['id'] . '">' . $n . '</a>' : '0' ?></td>
+              <td><?= $n ? '<a href="/equipe/demandes/?g=candidatures&amp;lieu=' . (int) $l['id'] . '">' . $n . '</a>' : '0' ?></td>
               <td><span class="wip-badge wip-badge--<?= $l['actif'] ? 'succes' : 'neutre' ?>"><?= $l['actif'] ? 'Ouvert' : 'Fermé' ?></span></td>
               <td class="wp-dem-nowrap">
-                <a class="wip-btn wip-btn--secondary wip-btn--sm" href="/demandes/lieux.php?modifier=<?= (int) $l['id'] ?>#form">Modifier</a>
+                <a class="wip-btn wip-btn--secondary wip-btn--sm" href="/equipe/demandes/lieux.php?modifier=<?= (int) $l['id'] ?>#form">Modifier</a>
                 <a class="wip-btn wip-btn--tertiary wip-btn--sm" href="/candidature/?type=mobilite&amp;projet=<?= (int) $l['id'] ?>" target="_blank" rel="noopener" title="Lien direct vers le formulaire, projet présélectionné">Lien</a>
                 <?php if (!$n): ?>
                 <form method="post" class="wp-dem-inline" data-confirmer="Supprimer ce projet ?"><input type="hidden" name="csrf" value="<?= $e($csrf) ?>"><input type="hidden" name="lieu" value="<?= (int) $l['id'] ?>"><button class="wp-dem-lien-btn wp-dem-danger" name="action" value="supprimer">Supprimer</button></form>
@@ -146,7 +146,7 @@ portal_render_head('Projets de mobilité');
         <label class="wip-checkbox"><input type="checkbox" name="discover_eu" value="1" <?= !empty($edit['discover_eu']) ? 'checked' : '' ?>> <span>Projet Discover EU (RIB obligatoire)</span></label>
         <div class="wp-dem-ligne">
           <button class="wip-btn wip-btn--primary wip-btn--sm" type="submit">Enregistrer</button>
-          <?php if ($edit): ?><a class="wip-btn wip-btn--tertiary wip-btn--sm" href="/demandes/lieux.php">Annuler</a><?php endif; ?>
+          <?php if ($edit): ?><a class="wip-btn wip-btn--tertiary wip-btn--sm" href="/equipe/demandes/lieux.php">Annuler</a><?php endif; ?>
         </div>
       </form>
       <?php if ($edit): $docs = demandes_lieu_documents((int) $edit['id']); ?>
@@ -161,7 +161,7 @@ portal_render_head('Projets de mobilité');
           <?php endforeach; ?>
         </ul>
         <?php endif; ?>
-        <form method="post" class="wp-dem-pile" action="/demandes/lieux.php">
+        <form method="post" class="wp-dem-pile" action="/equipe/demandes/lieux.php">
           <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
           <input type="hidden" name="action" value="doc_ajouter">
           <input type="hidden" name="lieu" value="<?= (int) $edit['id'] ?>">

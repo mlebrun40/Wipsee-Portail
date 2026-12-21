@@ -9,7 +9,7 @@ require_once dirname(__DIR__) . '/lib/docs.php';
 
 portal_start_session();
 $slug = (string) ($_GET['d'] ?? $_POST['d'] ?? '');
-$user = portal_require_auth('/docs/editer.php' . ($slug !== '' ? '?d=' . rawurlencode($slug) : ''));
+$user = portal_require_auth('/equipe/docs/editer.php' . ($slug !== '' ? '?d=' . rawurlencode($slug) : ''));
 
 if (!docs_peut_editer($user)) {
     http_response_code(403);
@@ -19,7 +19,7 @@ if (!docs_peut_editer($user)) {
     echo '<main class="wp-main"><div class="wip-card" style="max-width:640px;margin:40px auto;">';
     echo '<h1 class="wip-card__title">Accès refusé</h1>';
     echo '<p class="wip-card__excerpt">Seule l’équipe Administration peut créer ou modifier des ressources.</p>';
-    echo '<p><a class="wip-btn wip-btn--primary" href="/docs/">Retour aux documents</a></p></div></main>';
+    echo '<p><a class="wip-btn wip-btn--primary" href="/equipe/docs/">Retour aux documents</a></p></div></main>';
     portal_render_footer();
     echo '</body></html>';
     exit;
@@ -79,7 +79,7 @@ portal_render_head($doc ? 'Modifier « ' . $doc['titre'] . ' »' : 'Nouvelle res
 <?php portal_render_header($user, 'docs'); ?>
 <main class="wp-main wp-docs">
   <nav class="wp-docs-fil" aria-label="Fil d’Ariane">
-    <a href="/docs/">Documents</a>
+    <a href="/equipe/docs/">Documents</a>
     <span aria-hidden="true">›</span>
     <?php if ($doc): ?>
       <a href="<?= htmlspecialchars(docs_url($doc['slug'])) ?>"><?= htmlspecialchars($doc['titre']) ?></a>
@@ -131,7 +131,7 @@ portal_render_head($doc ? 'Modifier « ' . $doc['titre'] . ' »' : 'Nouvelle res
 
     <div class="wp-doc-form__boutons">
       <button type="submit" class="wip-btn wip-btn--primary"><?= $doc ? 'Enregistrer les modifications' : 'Publier la ressource' ?></button>
-      <a class="wip-btn wip-btn--secondary" href="<?= $doc ? htmlspecialchars(docs_url($doc['slug'])) : '/docs/' ?>">Annuler</a>
+      <a class="wip-btn wip-btn--secondary" href="<?= $doc ? htmlspecialchars(docs_url($doc['slug'])) : '/equipe/docs/' ?>">Annuler</a>
       <?php if ($doc): ?>
       <span class="wp-doc-form__info"><?= docs_nb_versions($doc['slug']) ?> version(s) précédente(s) conservée(s)</span>
       <?php endif; ?>

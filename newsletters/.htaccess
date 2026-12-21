@@ -1,1 +1,9 @@
 Options -Indexes
+<FilesMatch "\.(json|log|bak|md)$">
+    Require all denied
+</FilesMatch>
+RewriteEngine On
+# Ancienne adresse → /equipe/newsletters/ (sauf médias et API, utilisés dans des mails déjà envoyés et par n8n)
+RewriteCond %{ENV:REDIRECT_STATUS} ^$
+RewriteCond %{REQUEST_URI} !(media\.php|/api/)
+RewriteRule ^(.*)$ /equipe/newsletters/$1 [R=301,L,QSA]

@@ -44,7 +44,7 @@ function badges_require_gestion(string $redirect): array
         echo '<main class="wp-main"><div class="wip-card" style="max-width:640px;margin:40px auto;">';
         echo '<h1 class="wip-card__title">Accès réservé</h1>';
         echo '<p class="wip-card__excerpt">La gestion des badges est réservée aux équipes Administration et Coordination.</p>';
-        echo '<p><a class="wip-btn wip-btn--primary" href="/">Retour au portail</a></p></div></main>';
+        echo '<p><a class="wip-btn wip-btn--primary" href="/equipe/">Retour au portail</a></p></div></main>';
         portal_render_footer();
         echo '</body></html>';
         exit;
@@ -549,10 +549,10 @@ function badges_date_fr(string $date): string
 function badges_onglets(string $actif): void
 {
     $o = [
-        'accueil'    => ['/badges/', 'Tableau de bord'],
-        'attribuer'  => ['/badges/attribuer.php', 'Attribuer un badge'],
-        'historique' => ['/badges/historique.php', 'Historique'],
-        'catalogue'  => ['/badges/catalogue.php', 'Catalogue'],
+        'accueil'    => ['/equipe/badges/', 'Tableau de bord'],
+        'attribuer'  => ['/equipe/badges/attribuer.php', 'Attribuer un badge'],
+        'historique' => ['/equipe/badges/historique.php', 'Historique'],
+        'catalogue'  => ['/equipe/badges/catalogue.php', 'Catalogue'],
     ];
     echo '<nav class="wp-filters wp-badges-onglets" aria-label="Badges">';
     foreach ($o as $k => [$url, $label]) {

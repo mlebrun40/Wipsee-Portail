@@ -7,7 +7,7 @@ require_once dirname(__DIR__) . '/lib/demandes.php';
 
 portal_start_session();
 $id = (int) ($_GET['id'] ?? 0);
-$user = demandes_require_gestion('/demandes/fichier.php?id=' . $id);
+$user = demandes_require_gestion('/equipe/demandes/fichier.php?id=' . $id);
 $f = demandes_fichier($id);
 $chemin = $f ? demandes_dir('fichiers') . '/' . $f['chemin'] : '';
 if (!$f || !is_file($chemin) || !preg_match('#^\d+/[a-f0-9]{32}\.(pdf|png|jpg)$#', $f['chemin'])) {

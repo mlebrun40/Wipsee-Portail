@@ -176,7 +176,7 @@ function portal_acces_refuse(array $user, string $quoi): never
     echo '<main class="wp-main"><div class="wip-alert wip-alert--avertissement" role="alert" style="max-width:720px;margin:40px auto;"><div class="wip-alert__body">'
         . '<p class="wip-alert__text" style="font-weight:700;">Accès réservé</p>'
         . '<p class="wip-alert__text">' . htmlspecialchars($quoi) . ' n’est pas ouvert à votre compte. Si vous pensez en avoir besoin, demandez-le à un administrateur du portail.</p>'
-        . '<p class="wip-alert__text"><a href="/">Retour aux applications</a></p></div></div></main>';
+        . '<p class="wip-alert__text"><a href="/equipe/">Retour aux applications</a></p></div></div></main>';
     portal_render_footer();
     echo '</body></html>';
     exit;

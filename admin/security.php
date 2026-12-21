@@ -5,7 +5,7 @@
 
 require_once dirname(__DIR__) . '/lib/portal.php';
 
-$user = portal_require_admin('/admin/security.php');
+$user = portal_require_admin('/equipe/admin/security.php');
 
 $logFile = dirname(__DIR__) . '/data/login_log.json';
 $log     = is_file($logFile) ? (json_decode((string) file_get_contents($logFile), true) ?: []) : [];

@@ -7,7 +7,7 @@ require_once dirname(__DIR__) . '/lib/newsletters.php';
 
 portal_start_session();
 $id = (int) ($_GET['id'] ?? $_POST['edition'] ?? 0);
-$user = nl_require_acces('/newsletters/edition.php?id=' . $id);
+$user = nl_require_acces('/equipe/newsletters/edition.php?id=' . $id);
 $edition = nl_edition($id);
 if (!$edition) {
     nl_flash('Cette édition n’existe pas ou a été supprimée.');
@@ -16,7 +16,7 @@ if (!$edition) {
 }
 $gerer = nl_peut_gerer($user);
 $csrf = portal_csrf_token('nl_csrf');
-$self = '/newsletters/edition.php?id=' . $id;
+$self = '/equipe/newsletters/edition.php?id=' . $id;
 
 // ── Actions ──────────────────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -215,7 +215,7 @@ portal_render_head(nl_edition_titre($edition));
 <?php portal_render_header($user, 'newsletters'); ?>
 <main class="wp-main wp-docs wp-nl">
   <nav class="wp-docs-fil" aria-label="Fil d’Ariane">
-    <a href="/newsletters/">Newsletters</a> <span aria-hidden="true">›</span> <span><?= $e(nl_mois_libelle($edition['mois'])) ?></span>
+    <a href="/equipe/newsletters/">Newsletters</a> <span aria-hidden="true">›</span> <span><?= $e(nl_mois_libelle($edition['mois'])) ?></span>
   </nav>
 
   <section class="wp-nl-entete">
@@ -231,11 +231,11 @@ portal_render_head(nl_edition_titre($edition));
     </div>
     <div class="wp-nl-entete__actions">
       <?php if ($prete): ?>
-      <a class="wip-btn wip-btn--primary wip-btn--sm" href="/newsletters/generation.php?id=<?= (int) $prete['id'] ?>">WIPS’NEWS générée</a>
+      <a class="wip-btn wip-btn--primary wip-btn--sm" href="/equipe/newsletters/generation.php?id=<?= (int) $prete['id'] ?>">WIPS’NEWS générée</a>
       <?php endif; ?>
-      <a class="wip-btn wip-btn--secondary wip-btn--sm" href="/newsletters/apercu.php?id=<?= $id ?>">Aperçu assemblé</a>
+      <a class="wip-btn wip-btn--secondary wip-btn--sm" href="/equipe/newsletters/apercu.php?id=<?= $id ?>">Aperçu assemblé</a>
       <?php if ($nbElements > 0): ?>
-      <a class="wip-btn wip-btn--secondary wip-btn--sm" href="/newsletters/photos.php?id=<?= $id ?>">Photos (ZIP)</a>
+      <a class="wip-btn wip-btn--secondary wip-btn--sm" href="/equipe/newsletters/photos.php?id=<?= $id ?>">Photos (ZIP)</a>
       <?php endif; ?>
     </div>
   </section>
@@ -390,7 +390,7 @@ portal_render_head(nl_edition_titre($edition));
         <?php elseif ($g['statut'] === 'en_cours'): ?><span class="wip-badge wip-badge--avertissement" data-en-cours="<?= (int) $g['id'] ?>">en cours…</span>
         <?php else: ?><span class="wip-badge wip-badge--danger">échec</span><?php endif; ?>
         <span><?= $e(nl_date_fr($g['demande_le'], true)) ?> · <?= $e($g['demande_par']) ?></span>
-        <?php if ($g['statut'] === 'prete'): ?><?php if ($g['modifie_le']): ?><span class="wp-badges-sous">modifiée à la main</span><?php endif; ?><a class="wp-nl-lien-btn" href="/newsletters/generation.php?id=<?= (int) $g['id'] ?>">Voir</a><a class="wp-nl-lien-btn" href="/newsletters/generation.php?id=<?= (int) $g['id'] ?>&amp;modifier=1">Modifier</a><?php endif; ?>
+        <?php if ($g['statut'] === 'prete'): ?><?php if ($g['modifie_le']): ?><span class="wp-badges-sous">modifiée à la main</span><?php endif; ?><a class="wp-nl-lien-btn" href="/equipe/newsletters/generation.php?id=<?= (int) $g['id'] ?>">Voir</a><a class="wp-nl-lien-btn" href="/equipe/newsletters/generation.php?id=<?= (int) $g['id'] ?>&amp;modifier=1">Modifier</a><?php endif; ?>
         <?php if ($g['statut'] === 'erreur' && $g['erreur']): ?><span class="wp-badges-sous wp-badges-danger"><?= $e($g['erreur']) ?></span><?php endif; ?>
       </li>
       <?php endforeach; ?>
@@ -607,7 +607,7 @@ portal_render_head(nl_edition_titre($edition));
   var suivi = document.querySelector('[data-en-cours]');
   if (suivi) {
     var tic = setInterval(function () {
-      fetch('/newsletters/generation.php?id=' + suivi.dataset.enCours + '&etat=1', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) {
+      fetch('/equipe/newsletters/generation.php?id=' + suivi.dataset.enCours + '&etat=1', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) {
         if (j.statut !== 'en_cours') { clearInterval(tic); location.hash = 'generation'; location.reload(); }
       }).catch(function () {});
     }, 8000);

@@ -6,7 +6,7 @@
 
 require_once dirname(__DIR__) . '/lib/portal.php';
 
-$user      = portal_require_auth('/profile/');
+$user      = portal_require_auth('/equipe/profile/');
 $isAdmin   = portal_is_admin($user);
 $fullName  = trim(($user['firstname'] ?? '') . ' ' . ($user['lastname'] ?? '')) ?: ($user['email'] ?? 'Membre');
 $csrf      = portal_csrf_token('profile_csrf');
@@ -63,7 +63,7 @@ portal_render_head('Mon profil & paramètres');
   <nav aria-label="Fil d'Ariane" style="margin-bottom:16px;">
     <ol class="wip-breadcrumb">
       <li class="wip-breadcrumb__item">
-        <a class="wip-breadcrumb__link" href="/">Portail</a>
+        <a class="wip-breadcrumb__link" href="/equipe/">Portail</a>
         <svg class="wip-breadcrumb__sep" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 3l5 5-5 5"/></svg>
       </li>
       <li class="wip-breadcrumb__item"><span class="wip-breadcrumb__current" aria-current="page">Mon profil & paramètres</span></li>

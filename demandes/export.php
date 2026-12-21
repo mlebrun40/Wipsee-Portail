@@ -7,7 +7,7 @@
 require_once dirname(__DIR__) . '/lib/demandes.php';
 
 portal_start_session();
-$user = demandes_require_gestion('/demandes/');
+$user = demandes_require_gestion('/equipe/demandes/');
 $g = ($_GET['g'] ?? 'rdv') === 'candidatures' ? 'candidatures' : 'rdv';
 $suivi = (string) ($_GET['suivi'] ?? '');
 $liste = demandes_lister([

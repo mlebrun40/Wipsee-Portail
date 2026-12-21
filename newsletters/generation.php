@@ -11,11 +11,11 @@ require_once dirname(__DIR__) . '/lib/newsletters.php';
 
 portal_start_session();
 $gid = (int) ($_GET['id'] ?? 0);
-$user = nl_require_acces('/newsletters/generation.php?id=' . $gid);
+$user = nl_require_acces('/equipe/newsletters/generation.php?id=' . $gid);
 $g = nl_generation($gid);
 $edition = $g ? nl_edition((int) $g['edition_id']) : null;
 $gerer = nl_peut_gerer($user);
-$self = '/newsletters/generation.php?id=' . $gid;
+$self = '/equipe/newsletters/generation.php?id=' . $gid;
 
 if (!empty($_GET['etat'])) {
     session_write_close();
@@ -147,8 +147,8 @@ portal_render_head('WIPS’NEWS — ' . nl_mois_libelle($edition['mois']));
 <?php portal_render_header($user, 'newsletters'); ?>
 <main class="wp-main wp-docs wp-nl<?= $modeModif ? ' wp-nl-editeur-page' : '' ?>">
   <nav class="wp-docs-fil" aria-label="Fil d’Ariane">
-    <a href="/newsletters/">Newsletters</a> <span aria-hidden="true">›</span>
-    <a href="/newsletters/edition.php?id=<?= (int) $edition['id'] ?>"><?= $e(nl_mois_libelle($edition['mois'])) ?></a> <span aria-hidden="true">›</span>
+    <a href="/equipe/newsletters/">Newsletters</a> <span aria-hidden="true">›</span>
+    <a href="/equipe/newsletters/edition.php?id=<?= (int) $edition['id'] ?>"><?= $e(nl_mois_libelle($edition['mois'])) ?></a> <span aria-hidden="true">›</span>
     <?php if ($modeModif): ?><a href="<?= $e($self) ?>">WIPS’NEWS</a> <span aria-hidden="true">›</span> <span>Modifier</span><?php else: ?><span>WIPS’NEWS générée</span><?php endif; ?>
   </nav>
 

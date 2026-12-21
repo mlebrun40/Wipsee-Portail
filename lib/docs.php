@@ -37,7 +37,7 @@ function docs_medias_dir(): string
 
 function docs_url(string $slug): string
 {
-    return '/docs/' . rawurlencode($slug);
+    return '/equipe/docs/' . rawurlencode($slug);
 }
 
 // ── Droits ───────────────────────────────────────────────────

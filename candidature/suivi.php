@@ -67,7 +67,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $t = demandes_types()[$d['type']];
             demandes_mail(demandes_destinataires_equipe(), 'Pièces déposées : ' . demandes_nom_complet($d) . ' (' . mb_strtolower($t['court']) . ')', 'Dossier complet à vérifier',
                 [htmlspecialchars(demandes_nom_complet($d)) . ' a déposé toutes les pièces obligatoires de sa ' . htmlspecialchars(mb_strtolower($t['titre'])) . '.'],
-                ['Vérifier les pièces', demandes_url('/demandes/fiche.php?id=' . $d['id'])], $d['email']);
+                ['Vérifier les pièces', demandes_url('/equipe/demandes/fiche.php?id=' . $d['id'])], $d['email']);
             $d = demandes_get((int) $d['id']);
         }
         if (!$erreurs) {

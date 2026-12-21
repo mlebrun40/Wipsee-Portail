@@ -7,7 +7,7 @@ require_once dirname(__DIR__) . '/lib/docs.php';
 
 portal_start_session();
 $slug = (string) ($_GET['d'] ?? '');
-$user = portal_require_auth($slug !== '' ? docs_url($slug) : '/docs/');
+$user = portal_require_auth($slug !== '' ? docs_url($slug) : '/equipe/docs/');
 $peutEditer = docs_peut_editer($user);
 if (!$peutEditer && !acl_autorise('docs.lire', $user)) {
     portal_acces_refuse($user, 'La base documentaire');
@@ -46,7 +46,7 @@ if ($slug !== '') {
         echo '<main class="wp-main"><div class="wip-card" style="max-width:640px;margin:40px auto;">';
         echo '<h1 class="wip-card__title">Document introuvable</h1>';
         echo '<p class="wip-card__excerpt">Cette ressource n’existe pas ou vous n’y avez pas accès.</p>';
-        echo '<p><a class="wip-btn wip-btn--primary" href="/docs/">Retour aux documents</a></p></div></main>';
+        echo '<p><a class="wip-btn wip-btn--primary" href="/equipe/docs/">Retour aux documents</a></p></div></main>';
         portal_render_footer();
         echo '</body></html>';
         exit;
@@ -57,10 +57,10 @@ if ($slug !== '') {
 <?php portal_render_header($user, 'docs'); ?>
 <main class="wp-main wp-docs">
   <nav class="wp-docs-fil" aria-label="Fil d’Ariane">
-    <a href="/docs/">Documents</a>
+    <a href="/equipe/docs/">Documents</a>
     <?php if ($doc['rubrique'] !== ''): ?>
       <span aria-hidden="true">›</span>
-      <a href="/docs/?r=<?= rawurlencode($doc['rubrique']) ?>"><?= htmlspecialchars($doc['rubrique']) ?></a>
+      <a href="/equipe/docs/?r=<?= rawurlencode($doc['rubrique']) ?>"><?= htmlspecialchars($doc['rubrique']) ?></a>
     <?php endif; ?>
   </nav>
 
@@ -79,7 +79,7 @@ if ($slug !== '') {
       <div class="wp-doc-fiche__actions">
         <button type="button" class="wip-btn wip-btn--secondary wip-btn--sm" id="copier-lien">Copier le lien</button>
         <?php if ($peutEditer): ?>
-        <a class="wip-btn wip-btn--primary wip-btn--sm" href="/docs/editer.php?d=<?= rawurlencode($doc['slug']) ?>">Modifier</a>
+        <a class="wip-btn wip-btn--primary wip-btn--sm" href="/equipe/docs/editer.php?d=<?= rawurlencode($doc['slug']) ?>">Modifier</a>
         <?php endif; ?>
       </div>
     </header>
@@ -138,11 +138,11 @@ portal_render_head('Documents');
       <p class="wp-docs-head__texte">Procédures, guides et ressources de la Maison de l’Europe des Landes. Ils apparaissent aussi dans la recherche de l’accueil.</p>
     </div>
     <?php if ($peutEditer): ?>
-    <a class="wip-btn wip-btn--primary" href="/docs/editer.php">+ Nouvelle ressource</a>
+    <a class="wip-btn wip-btn--primary" href="/equipe/docs/editer.php">+ Nouvelle ressource</a>
     <?php endif; ?>
   </section>
 
-  <form class="wp-docs-recherche" method="get" action="/docs/" role="search">
+  <form class="wp-docs-recherche" method="get" action="/equipe/docs/" role="search">
     <label class="wip-sr-only" for="docs-q">Rechercher dans les documents</label>
     <span class="wp-search-bar__icon"><?= portal_icon('search', 18) ?></span>
     <input id="docs-q" type="search" name="q" value="<?= htmlspecialchars($q) ?>" placeholder="Rechercher dans les documents…" class="wp-docs-recherche__input">
@@ -152,9 +152,9 @@ portal_render_head('Documents');
 
   <?php if ($rubriques): ?>
   <div class="wp-filters" role="group" aria-label="Rubriques" style="margin-bottom:20px;">
-    <a class="wp-filter-btn<?= $rubrique === '' ? ' is-active' : '' ?>" href="/docs/<?= $q !== '' ? '?q=' . rawurlencode($q) : '' ?>">Toutes</a>
+    <a class="wp-filter-btn<?= $rubrique === '' ? ' is-active' : '' ?>" href="/equipe/docs/<?= $q !== '' ? '?q=' . rawurlencode($q) : '' ?>">Toutes</a>
     <?php foreach ($rubriques as $r): ?>
-    <a class="wp-filter-btn<?= $rubrique === $r ? ' is-active' : '' ?>" href="/docs/?r=<?= rawurlencode($r) ?><?= $q !== '' ? '&amp;q=' . rawurlencode($q) : '' ?>"><?= htmlspecialchars($r) ?></a>
+    <a class="wp-filter-btn<?= $rubrique === $r ? ' is-active' : '' ?>" href="/equipe/docs/?r=<?= rawurlencode($r) ?><?= $q !== '' ? '&amp;q=' . rawurlencode($q) : '' ?>"><?= htmlspecialchars($r) ?></a>
     <?php endforeach; ?>
   </div>
   <?php endif; ?>
@@ -165,7 +165,7 @@ portal_render_head('Documents');
       <p style="margin:0;">Aucune ressource ne correspond.</p>
     <?php elseif ($peutEditer): ?>
       <p style="margin:0 0 12px;">La base documentaire est vide pour l’instant.</p>
-      <a class="wip-btn wip-btn--primary" href="/docs/editer.php">Créer la première ressource</a>
+      <a class="wip-btn wip-btn--primary" href="/equipe/docs/editer.php">Créer la première ressource</a>
     <?php else: ?>
       <p style="margin:0;">Aucune ressource n’a encore été publiée.</p>
     <?php endif; ?>

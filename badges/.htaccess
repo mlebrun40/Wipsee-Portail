@@ -1,5 +1,8 @@
 Options -Indexes
 RewriteEngine On
-# Liens publics courts : /badges/v/<lien> (vérification), /badges/r/<lien> (page du ou de la titulaire)
+# Liens publics courts (inchangés) : /badges/v/<lien> (vérification), /badges/r/<lien> (page du ou de la titulaire)
 RewriteRule ^v/([a-f0-9]{32})/?$ verifier.php?l=$1 [L,QSA]
 RewriteRule ^r/([a-f0-9]{32})/?$ recu.php?l=$1 [L,QSA]
+# Pages de gestion : ancienne adresse → /equipe/badges/
+RewriteCond %{ENV:REDIRECT_STATUS} ^$
+RewriteRule ^(index\.php|attribuer\.php|historique\.php|catalogue\.php|badge\.php)?$ /equipe/badges/$1 [R=301,L,QSA]

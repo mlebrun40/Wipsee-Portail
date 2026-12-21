@@ -5,7 +5,7 @@
 
 require_once dirname(__DIR__) . '/lib/portal.php';
 
-$user = portal_require_admin('/admin/links.php');
+$user = portal_require_admin('/equipe/admin/links.php');
 portal_modules_dans_grille();   // tuiles des applications du portail ajoutées une fois
 $csrf = portal_csrf_token('admin_links_csrf');
 
@@ -196,7 +196,7 @@ portal_render_head('Gérer la grille d’applications');
   <nav aria-label="Fil d'Ariane" style="margin-bottom:16px;">
     <ol class="wip-breadcrumb">
       <li class="wip-breadcrumb__item">
-        <a class="wip-breadcrumb__link" href="/">Portail</a>
+        <a class="wip-breadcrumb__link" href="/equipe/">Portail</a>
         <svg class="wip-breadcrumb__sep" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 3l5 5-5 5"/></svg>
       </li>
       <li class="wip-breadcrumb__item"><span class="wip-breadcrumb__current" aria-current="page">Gérer la grille</span></li>
@@ -210,7 +210,7 @@ portal_render_head('Gérer la grille d’applications');
         Ajoutez, modifiez ou réordonnez les applications affichées sur le portail (Google Workspace, signature électronique, coffre-fort, outils internes…).
       </p>
       <p class="corps" style="margin:6px 0 0;"><a href="#navbar" style="color:var(--bleu-petrole-texte);font-weight:600;">Gérer la barre de navigation ↓</a>
-        · <a href="/admin/acces.php" style="color:var(--bleu-petrole-texte);font-weight:600;">Droits d’accès des modules →</a></p>
+        · <a href="/equipe/admin/acces.php" style="color:var(--bleu-petrole-texte);font-weight:600;">Droits d’accès des modules →</a></p>
     </div>
     <form method="post" onsubmit="return confirm('Réinitialiser la grille avec les applications par défaut ?');">
       <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
@@ -324,7 +324,7 @@ portal_render_head('Gérer la grille d’applications');
         <div class="wp-actions-inline" style="margin-top:4px;">
           <button type="submit" class="wip-btn wip-btn--primary"><?= $editLink ? 'Enregistrer les modifications' : 'Ajouter l’application' ?></button>
           <?php if ($editLink): ?>
-          <a href="/admin/links.php" class="wip-btn wip-btn--tertiary">Annuler</a>
+          <a href="/equipe/admin/links.php" class="wip-btn wip-btn--tertiary">Annuler</a>
           <?php endif; ?>
         </div>
       </form>
@@ -387,7 +387,7 @@ portal_render_head('Gérer la grille d’applications');
                     <button type="submit" class="wip-btn wip-btn--secondary wip-btn--sm" title="Descendre">↓</button>
                   </form>
                   <?php endif; ?>
-                  <a href="/admin/links.php?edit=<?= $i ?>#ajouter" class="wip-btn wip-btn--secondary wip-btn--sm">Éditer</a>
+                  <a href="/equipe/admin/links.php?edit=<?= $i ?>#ajouter" class="wip-btn wip-btn--secondary wip-btn--sm">Éditer</a>
                   <form method="post" style="display:inline;" onsubmit="return confirm('Retirer « <?= htmlspecialchars(addslashes($l['label'])) ?> » de la grille ?');">
                     <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
                     <input type="hidden" name="action" value="delete">
@@ -472,7 +472,7 @@ portal_render_head('Gérer la grille d’applications');
         <?php endif; ?>
         <div class="wp-actions-inline" style="margin-top:4px;">
           <button type="submit" class="wip-btn wip-btn--primary"><?= $navEdit ? 'Enregistrer' : 'Ajouter le lien' ?></button>
-          <?php if ($navEdit): ?><a href="/admin/links.php#navbar" class="wip-btn wip-btn--tertiary">Annuler</a><?php endif; ?>
+          <?php if ($navEdit): ?><a href="/equipe/admin/links.php#navbar" class="wip-btn wip-btn--tertiary">Annuler</a><?php endif; ?>
         </div>
       </form>
     </section>
@@ -495,14 +495,14 @@ portal_render_head('Gérer la grille d’applications');
               <td style="font-size:14px;">
                 <?= htmlspecialchars(acl_resume(acl_regle_visibilite($it))) ?>
                 <?php if ($d && $d['droit'] === 'admin'): ?><div style="font-size:12px;color:var(--ink-subtle);">Toujours réservé aux admins</div><?php endif; ?>
-                <?php if ($d && $d['droit'] && $d['droit'] !== 'admin'): ?><div style="font-size:12px;color:var(--ink-subtle);">et droit « <?= htmlspecialchars(acl_permissions()[$d['droit']]['libelle']) ?> » (<a href="/admin/acces.php">droits d’accès</a>)</div><?php endif; ?>
+                <?php if ($d && $d['droit'] && $d['droit'] !== 'admin'): ?><div style="font-size:12px;color:var(--ink-subtle);">et droit « <?= htmlspecialchars(acl_permissions()[$d['droit']]['libelle']) ?> » (<a href="/equipe/admin/acces.php">droits d’accès</a>)</div><?php endif; ?>
               </td>
               <td>
                 <div class="wp-actions-inline">
                   <?php foreach ([['nav_monter', '↑', 'Monter', $i > 0], ['nav_descendre', '↓', 'Descendre', $i < count($nav) - 1]] as [$a, $sym, $tit, $ok]): if ($ok): ?>
                   <form method="post" style="display:inline;"><input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>"><input type="hidden" name="action" value="<?= $a ?>"><input type="hidden" name="idx" value="<?= $i ?>"><button type="submit" class="wip-btn wip-btn--secondary wip-btn--sm" title="<?= $tit ?>"><?= $sym ?></button></form>
                   <?php endif; endforeach; ?>
-                  <a href="/admin/links.php?nav=<?= $i ?>#nav-form" class="wip-btn wip-btn--secondary wip-btn--sm">Éditer</a>
+                  <a href="/equipe/admin/links.php?nav=<?= $i ?>#nav-form" class="wip-btn wip-btn--secondary wip-btn--sm">Éditer</a>
                   <?php if (!$verrou): ?>
                   <form method="post" style="display:inline;"><input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>"><input type="hidden" name="action" value="nav_basculer"><input type="hidden" name="idx" value="<?= $i ?>"><button type="submit" class="wip-btn wip-btn--tertiary wip-btn--sm"><?= $it['affiche'] ? 'Masquer' : 'Afficher' ?></button></form>
                   <?php endif; ?>

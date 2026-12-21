@@ -7,7 +7,7 @@ require_once dirname(__DIR__) . '/lib/badges.php';
 
 portal_start_session();
 $id = (int) ($_GET['id'] ?? $_POST['id'] ?? 0);
-$user = badges_require_gestion('/badges/badge.php' . ($id ? '?id=' . $id : ''));
+$user = badges_require_gestion('/equipe/badges/badge.php' . ($id ? '?id=' . $id : ''));
 $csrf = portal_csrf_token('badges_csrf');
 $badge = $id ? badges_lire($id) : null;
 if ($id && !$badge) {
@@ -41,8 +41,8 @@ portal_render_head($badge ? 'Modifier « ' . $badge['nom'] . ' »' : 'Nouveau ba
 <?php portal_render_header($user, 'badges'); ?>
 <main class="wp-main wp-docs">
   <nav class="wp-docs-fil" aria-label="Fil d’Ariane">
-    <a href="/badges/">Badges</a> <span aria-hidden="true">›</span>
-    <a href="/badges/catalogue.php">Catalogue</a> <span aria-hidden="true">›</span>
+    <a href="/equipe/badges/">Badges</a> <span aria-hidden="true">›</span>
+    <a href="/equipe/badges/catalogue.php">Catalogue</a> <span aria-hidden="true">›</span>
     <span><?= $badge ? 'Modifier' : 'Nouveau badge' ?></span>
   </nav>
 
@@ -75,7 +75,7 @@ portal_render_head($badge ? 'Modifier « ' . $badge['nom'] . ' »' : 'Nouveau ba
       </div>
       <div class="wp-doc-form__boutons">
         <button class="wip-btn wip-btn--primary" type="submit"><?= $badge ? 'Enregistrer' : 'Ajouter au catalogue' ?></button>
-        <a class="wip-btn wip-btn--secondary" href="/badges/catalogue.php">Annuler</a>
+        <a class="wip-btn wip-btn--secondary" href="/equipe/badges/catalogue.php">Annuler</a>
       </div>
     </div>
   </form>

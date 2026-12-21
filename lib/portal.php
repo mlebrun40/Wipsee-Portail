@@ -37,7 +37,7 @@ function portal_user(): ?array
     return $_SESSION['user'];
 }
 
-function portal_require_auth(string $redirect = '/'): array
+function portal_require_auth(string $redirect = '/equipe/'): array
 {
     $user = portal_user();
     if (!$user) {
@@ -203,7 +203,7 @@ function portal_peut_gerer_badges(?array $user): bool
     return acl_autorise('badges.gerer', $user);   // règle : /admin/acces.php (défaut BADGES_GESTION_ROLES)
 }
 
-function portal_require_admin(string $redirect = '/admin/links.php'): array
+function portal_require_admin(string $redirect = '/equipe/admin/links.php'): array
 {
     $user = portal_require_auth($redirect);
     if (!portal_is_admin($user)) {
@@ -217,7 +217,7 @@ function portal_require_admin(string $redirect = '/admin/links.php'): array
            . '<p class="wip-card__eyebrow" style="color:var(--danger);">403 · Accès restreint</p>'
            . '<h1 class="wip-card__title">Accès réservé aux administrateurs</h1>'
            . '<p class="wip-card__excerpt">Votre compte (' . htmlspecialchars($user['email'] ?? '') . ') ne dispose pas des droits d’administration du portail.</p>'
-           . '<div style="margin-top:12px;"><a href="/" class="wip-btn wip-btn--primary">Retour au portail</a></div>'
+           . '<div style="margin-top:12px;"><a href="/equipe/" class="wip-btn wip-btn--primary">Retour au portail</a></div>'
            . '</div></body></html>';
         exit;
     }
@@ -244,10 +244,18 @@ function portal_load_links(): array
     if (is_file($file)) {
         $data = json_decode((string) file_get_contents($file), true);
         if (is_array($data) && count($data) > 0) {
-            return array_values($data);
+            return array_map(fn ($l) => ['url' => portal_url_equipe((string) ($l['url'] ?? ''))] + $l, array_values($data));
         }
     }
     return defined('PORTAL_LINKS') ? PORTAL_LINKS : [];
+}
+
+/** Adresses internes d'avant la v2.11.0 (/docs/, /admin/…) → /equipe/… (évite un détour 301). */
+function portal_url_equipe(string $url): string
+{
+    return preg_match('#^/(docs|badges|newsletters|demandes|admin|profile)(/|$)#', $url)
+        && !preg_match('#^/(docs|newsletters|badges)/media\.php|^/badges/[vr]/|^/newsletters/api/#', $url)
+        ? '/equipe' . $url : $url;
 }
 
 // ── Applications du portail (modules) ──
@@ -260,10 +268,10 @@ function portal_modules(): array
 {
     $t = fn (string $label, string $icon, string $desc) => ['categorie' => 'Outils internes Wipsee', 'label' => $label, 'icon' => $icon, 'color' => 'jaune', 'badge' => 'Portail', 'description' => $desc, 'new_tab' => false];
     return [
-        'documents'   => ['chemin' => '/docs/',        'droit' => 'docs.lire',              'tuile' => $t('Base documentaire', 'book', 'Fiches pratiques et procédures internes')],
-        'newsletters' => ['chemin' => '/newsletters/', 'droit' => 'newsletters.contribuer', 'tuile' => $t('Newsletters', 'kanban', 'Déposer textes et photos pour la WIPS’NEWS du mois')],
-        'badges'      => ['chemin' => '/badges/',      'droit' => 'badges.gerer',           'tuile' => $t('Badges numériques', 'shield', 'Attribuer et vérifier les open badges Wipsee')],
-        'demandes'    => ['chemin' => '/demandes/',    'droit' => 'demandes.traiter',       'tuile' => $t('Demandes du public', 'users', 'Demandes de rendez-vous et candidatures (mobilité, stage, service civique, bénévolat)')],
+        'documents'   => ['chemin' => '/equipe/docs/',        'droit' => 'docs.lire',              'tuile' => $t('Base documentaire', 'book', 'Fiches pratiques et procédures internes')],
+        'newsletters' => ['chemin' => '/equipe/newsletters/', 'droit' => 'newsletters.contribuer', 'tuile' => $t('Newsletters', 'kanban', 'Déposer textes et photos pour la WIPS’NEWS du mois')],
+        'badges'      => ['chemin' => '/equipe/badges/',      'droit' => 'badges.gerer',           'tuile' => $t('Badges numériques', 'shield', 'Attribuer et vérifier les open badges Wipsee')],
+        'demandes'    => ['chemin' => '/equipe/demandes/',    'droit' => 'demandes.traiter',       'tuile' => $t('Demandes du public', 'users', 'Demandes de rendez-vous et candidatures (mobilité, stage, service civique, bénévolat)')],
     ];
 }
 
@@ -275,6 +283,9 @@ function portal_module_de_url(string $url): ?string
         return null;
     }
     $chemin = (string) parse_url($url, PHP_URL_PATH);
+    if (!str_starts_with($chemin, '/equipe/')) {
+        $chemin = '/equipe' . $chemin;   // anciennes adresses (avant v2.11.0) : /docs/, /newsletters/…
+    }
     foreach (portal_modules() as $cle => $m) {
         if ($chemin === rtrim($m['chemin'], '/') || str_starts_with($chemin, $m['chemin'])) {
             return $cle;
@@ -333,7 +344,7 @@ function portal_save_links(array $links): bool
         $clean[] = [
             'categorie'   => trim((string) ($item['categorie'] ?? 'Applications')),
             'label'       => trim((string) ($item['label'] ?? '')),
-            'url'         => trim((string) ($item['url'] ?? '')),
+            'url'         => portal_url_equipe(trim((string) ($item['url'] ?? ''))),
             'icon'        => trim((string) ($item['icon'] ?? 'globe')),
             'color'       => in_array($item['color'] ?? 'bleu', ['bleu', 'jaune', 'vert', 'rose'], true) ? $item['color'] : 'bleu',
             'badge'       => trim((string) ($item['badge'] ?? '')),
@@ -502,15 +513,15 @@ HTML;
 function portal_nav_integrees(): array
 {
     return [
-        'applications' => ['label' => 'Applications',  'url' => '/',                   'actif' => 'home',        'droit' => null],
-        'documents'    => ['label' => 'Documents',     'url' => '/docs/',              'actif' => 'docs',        'droit' => 'docs.lire'],
-        'newsletters'  => ['label' => 'Newsletters',   'url' => '/newsletters/',       'actif' => 'newsletters', 'droit' => 'newsletters.contribuer'],
-        'badges'       => ['label' => 'Badges',        'url' => '/badges/',            'actif' => 'badges',      'droit' => 'badges.gerer'],
+        'applications' => ['label' => 'Applications',  'url' => '/equipe/',             'actif' => 'home',        'droit' => null],
+        'documents'    => ['label' => 'Documents',     'url' => '/equipe/docs/',              'actif' => 'docs',        'droit' => 'docs.lire'],
+        'newsletters'  => ['label' => 'Newsletters',   'url' => '/equipe/newsletters/',       'actif' => 'newsletters', 'droit' => 'newsletters.contribuer'],
+        'badges'       => ['label' => 'Badges',        'url' => '/equipe/badges/',            'actif' => 'badges',      'droit' => 'badges.gerer'],
         'drive'        => ['label' => 'Google Drive',  'url' => 'https://drive.google.com/drive/shared-drives', 'actif' => '', 'droit' => null, 'new_tab' => true],
         'gmail'        => ['label' => 'Gmail',         'url' => 'https://mail.google.com/', 'actif' => '',      'droit' => null, 'new_tab' => true],
-        'grille'       => ['label' => 'Gérer la grille', 'url' => '/admin/links.php',  'actif' => 'links',       'droit' => 'admin', 'verrou' => true],
-        'acces'        => ['label' => 'Droits d’accès', 'url' => '/admin/acces.php',   'actif' => 'acces',       'droit' => 'admin'],
-        'connexions'   => ['label' => 'Connexions',    'url' => '/admin/security.php', 'actif' => 'security',    'droit' => 'admin'],
+        'grille'       => ['label' => 'Gérer la grille', 'url' => '/equipe/admin/links.php',  'actif' => 'links',       'droit' => 'admin', 'verrou' => true],
+        'acces'        => ['label' => 'Droits d’accès', 'url' => '/equipe/admin/acces.php',   'actif' => 'acces',       'droit' => 'admin'],
+        'connexions'   => ['label' => 'Connexions',    'url' => '/equipe/admin/security.php', 'actif' => 'security',    'droit' => 'admin'],
     ];
 }
 
@@ -557,7 +568,7 @@ function portal_nav_normaliser(array $it): array
     $r = [
         'cle'          => $d ? $cle : '',
         'label'        => mb_substr(trim((string) ($it['label'] ?? '')), 0, 40) ?: ($d['label'] ?? 'Lien'),
-        'url'          => $d ? $d['url'] : trim((string) ($it['url'] ?? '')),
+        'url'          => $d ? $d['url'] : portal_url_equipe(trim((string) ($it['url'] ?? ''))),
         'new_tab'      => $d ? !empty($d['new_tab']) : (bool) ($it['new_tab'] ?? true),
         'affiche'      => !empty($d['verrou']) ? true : (bool) ($it['affiche'] ?? true),
         'visible_pour' => $vp === 'roles' && !$roles && !$emails ? 'tous' : $vp,
@@ -609,7 +620,7 @@ function portal_render_header(array $user, string $active = 'home'): void
 
     echo '<header class="wip-header wp-header">';
     echo '  <div class="wp-header__inner">';
-    echo '    <a class="wip-header__logo" href="/" aria-label="Accueil ' . $appName . '">';
+    echo '    <a class="wip-header__logo" href="/equipe/" aria-label="Accueil ' . $appName . '">';
     echo '      <img src="' . $logo . '" alt="' . $appName . '">';
     echo '      <span class="wp-header__tag">Portail interne</span>';
     echo '    </a>';
@@ -630,11 +641,11 @@ function portal_render_header(array $user, string $active = 'home'): void
     echo '      <a href="' . htmlspecialchars($ai['url']) . '" target="_blank" rel="noopener noreferrer" class="wp-ai-star-btn" title="Ouvrir mon IA préférée : ' . htmlspecialchars($ai['name']) . '">';
     echo '        ' . portal_icon('star', 16) . '<span>' . htmlspecialchars($ai['name']) . '</span>';
     echo '      </a>';
-    echo '      <a href="/profile/" class="wp-user-chip' . $profCls . '" title="Voir mon profil et mes préférences">';
+    echo '      <a href="/equipe/profile/" class="wp-user-chip' . $profCls . '" title="Voir mon profil et mes préférences">';
     echo '        <span class="wp-user-chip__avatar">' . $inits . '</span>';
     echo '        <span class="wp-user-chip__name">' . $fullName . '</span>';
     echo '      </a>';
-    echo '      <a href="/?logout=1" class="wip-btn wip-btn--secondary wip-btn--sm">Déconnexion</a>';
+    echo '      <a href="/equipe/?logout=1" class="wip-btn wip-btn--secondary wip-btn--sm">Déconnexion</a>';
     echo '      <button class="wip-nav-toggle" type="button" aria-label="Ouvrir le menu" aria-expanded="false">';
     echo '        <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 4h12M2 8h12M2 12h12"/></svg>';
     echo '      </button>';

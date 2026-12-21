@@ -23,7 +23,7 @@ if (!empty($_GET['reauth'])) {
 }
 
 if (portal_user() !== null) {
-    header('Location: ' . ($redirect ?: '/'));
+    header('Location: ' . ($redirect && $redirect !== '/' ? $redirect : '/equipe/'));
     exit;
 }
 

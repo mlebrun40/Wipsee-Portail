@@ -134,7 +134,7 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
           </span>
         </a>
         <?php if ($isAdmin): ?>
-        <a href="/admin/links.php#ajouter" class="wip-btn wip-btn--primary wip-btn--sm">+ Ajouter une application</a>
+        <a href="/equipe/admin/links.php#ajouter" class="wip-btn wip-btn--primary wip-btn--sm">+ Ajouter une application</a>
         <?php endif; ?>
       </div>
     </div>
@@ -185,7 +185,7 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
       <button type="button" class="wip-btn wip-btn--primary" data-ext-search="ai">
         <?= portal_icon('star', 15) ?> Rechercher avec <?= htmlspecialchars($userAi['name']) ?>
       </button>
-      <a href="/profile/#ia-preferee" class="wp-search-actions__change">Changer d’IA préférée</a>
+      <a href="/equipe/profile/#ia-preferee" class="wp-search-actions__change">Changer d’IA préférée</a>
     </div>
   </section>
 
@@ -692,7 +692,7 @@ portal_render_head($isLoggedIn ? 'Applications' : 'Connexion');
   };
   if (SEARCH_CFG.flash && FLASH[SEARCH_CFG.flash]) {
     showToast(FLASH[SEARCH_CFG.flash]);
-    if (window.history && history.replaceState && location.search) history.replaceState(null, '', '/');
+    if (window.history && history.replaceState && location.search) history.replaceState(null, '', '/equipe/');
   }
 
   filterBtns.forEach(function (btn) {

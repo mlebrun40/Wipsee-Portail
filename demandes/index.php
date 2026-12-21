@@ -6,7 +6,7 @@
 require_once dirname(__DIR__) . '/lib/demandes.php';
 
 portal_start_session();
-$user = demandes_require_gestion('/demandes/');
+$user = demandes_require_gestion('/equipe/demandes/');
 
 $g = ($_GET['g'] ?? 'rdv') === 'candidatures' ? 'candidatures' : 'rdv';
 $f = [
@@ -48,7 +48,7 @@ portal_render_head('Demandes du public');
   </section>
   <?php demandes_onglets($g); ?>
 
-  <form class="wp-dem-filtres" method="get" action="/demandes/" role="search">
+  <form class="wp-dem-filtres" method="get" action="/equipe/demandes/" role="search">
     <input type="hidden" name="g" value="<?= $g ?>">
     <div class="wp-dem-filtres__q">
       <label class="wip-sr-only" for="q">Rechercher</label>
@@ -81,7 +81,7 @@ portal_render_head('Demandes du public');
     </select>
     <?php endif; ?>
     <button class="wip-btn wip-btn--secondary wip-btn--sm" type="submit">Filtrer</button>
-    <?php if ($filtresActifs): ?><a class="wip-btn wip-btn--tertiary wip-btn--sm" href="/demandes/?g=<?= $g ?>">Effacer</a><?php endif; ?>
+    <?php if ($filtresActifs): ?><a class="wip-btn wip-btn--tertiary wip-btn--sm" href="/equipe/demandes/?g=<?= $g ?>">Effacer</a><?php endif; ?>
   </form>
 
   <?php if (!$liste): ?>
@@ -89,7 +89,7 @@ portal_render_head('Demandes du public');
   <?php else: ?>
   <div class="wp-dem-barre-liste">
     <p class="wp-docs-compte" style="margin:0;"><?= count($liste) ?> demande<?= count($liste) > 1 ? 's' : '' ?></p>
-    <a class="wip-btn wip-btn--tertiary wip-btn--sm" href="/demandes/export.php?<?= htmlspecialchars($qs) ?>">Exporter (CSV)</a>
+    <a class="wip-btn wip-btn--tertiary wip-btn--sm" href="/equipe/demandes/export.php?<?= htmlspecialchars($qs) ?>">Exporter (CSV)</a>
   </div>
   <div class="wip-table-wrap">
     <table class="wip-table wip-table--zebra wp-dem-table">
@@ -99,7 +99,7 @@ portal_render_head('Demandes du public');
         <th>Statut</th><th>Suivi par</th>
       </tr></thead>
       <tbody>
-      <?php foreach ($liste as $d): $url = '/demandes/fiche.php?id=' . (int) $d['id']; ?>
+      <?php foreach ($liste as $d): $url = '/equipe/demandes/fiche.php?id=' . (int) $d['id']; ?>
         <tr>
           <td class="wp-dem-nowrap"><?= htmlspecialchars(demandes_date_fr($d['cree_le'])) ?></td>
           <td><a class="wp-dem-lien-fiche" href="<?= $url ?>"><strong><?= htmlspecialchars(demandes_nom_complet($d)) ?></strong></a><br><span class="wp-badges-sous"><?= htmlspecialchars($d['email']) ?></span></td>

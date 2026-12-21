@@ -8,7 +8,7 @@
 //    /candidature/                 choix du type puis formulaire (mobilité, stage, service civique, bénévolat)
 //    /candidature/suivi/<jeton>    lien privé envoyé par mail : avancement, dépôt des pièces, messages de l'équipe
 //    /candidature/lien.php         renvoi des liens de suivi à une adresse mail
-//  Côté équipe (/demandes/, permission « demandes.traiter ») : liste, fiche, statuts, suivi par,
+//  Côté équipe (/equipe/demandes/, permission « demandes.traiter ») : liste, fiche, statuts, suivi par,
 //    notes internes, validation, pièces, messages, export CSV, projets de mobilité.
 //
 //  Stockage : data/demandes/demandes.sqlite + data/demandes/fichiers/<id>/ (noms aléatoires, jamais servis
@@ -916,7 +916,7 @@ function demandes_mails_creation(array $d, ?string $jeton): void
     }
     demandes_historique_ajouter((int) $d['id'], 'système', 'mail', $err === null ? 'Accusé de réception envoyé à ' . $d['email'] : 'Accusé de réception NON envoyé : ' . $err);
 
-    $lien = demandes_url('/demandes/fiche.php?id=' . $d['id']);
+    $lien = demandes_url('/equipe/demandes/fiche.php?id=' . $d['id']);
     $resume = [
         '<strong>' . $e(demandes_nom_complet($d)) . '</strong> — ' . $e($d['email']) . ($d['telephone'] !== '' ? ' — ' . $e($d['telephone']) : ''),
     ];
@@ -940,12 +940,13 @@ function demandes_public_debut(string $titre, string $actif = ''): void
     header('X-Frame-Options: DENY');
     portal_render_head($titre, '  <meta name="robots" content="noindex">');
     echo '<body class="wp-badge-public wp-dem-public">';
-    echo '<header class="wp-dem-public__head"><a href="/accueil/" class="wp-dem-public__logo" aria-label="Accueil"><img src="' . htmlspecialchars(portal_logo_horizontal()) . '" alt="' . htmlspecialchars(DEMANDES_EMETTEUR) . '"></a>';
+    echo '<header class="wp-dem-public__head"><a href="/" class="wp-dem-public__logo" aria-label="Accueil"><img src="' . htmlspecialchars(portal_logo_horizontal()) . '" alt="' . htmlspecialchars(DEMANDES_EMETTEUR) . '"></a>';
     echo '<nav class="wp-dem-public__nav" aria-label="Démarches">';
-    foreach (['accueil' => ['/accueil/', 'Accueil'], 'rdv' => ['/rdv/', 'Prendre rendez-vous'], 'candidature' => ['/candidature/', 'Candidater']] as $k => [$u, $l]) {
+    foreach (['accueil' => ['/', 'Accueil'], 'rdv' => ['/rdv/', 'Prendre rendez-vous'], 'candidature' => ['/candidature/', 'Candidater']] as $k => [$u, $l]) {
         echo '<a href="' . $u . '"' . ($k === $actif ? ' class="is-active" aria-current="page"' : '') . '>' . $l . '</a>';
     }
     echo '<a href="' . htmlspecialchars(DEMANDES_ELEARNING_URL) . '" target="_blank" rel="noopener">E-learning <span aria-hidden="true">↗</span></a>';
+    echo '<a href="/equipe/" class="wp-dem-public__equipe">' . portal_icon('users', 16) . ' Connexion équipe</a>';
     echo '</nav></header>';
     echo '<main class="wp-badge-public__main">';
 }
@@ -977,9 +978,9 @@ function demandes_onglets(string $actif): void
 {
     $c = demandes_compteurs();
     $o = [
-        'rdv'          => ['/demandes/?g=rdv', 'Demandes de RDV', $c['rdv']],
-        'candidatures' => ['/demandes/?g=candidatures', 'Candidatures', $c['candidatures']],
-        'lieux'        => ['/demandes/lieux.php', 'Projets de mobilité', 0],
+        'rdv'          => ['/equipe/demandes/?g=rdv', 'Demandes de RDV', $c['rdv']],
+        'candidatures' => ['/equipe/demandes/?g=candidatures', 'Candidatures', $c['candidatures']],
+        'lieux'        => ['/equipe/demandes/lieux.php', 'Projets de mobilité', 0],
     ];
     echo '<nav class="wp-filters wp-badges-onglets" aria-label="Demandes">';
     foreach ($o as $k => [$url, $label, $n]) {

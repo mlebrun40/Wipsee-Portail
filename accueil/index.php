@@ -1,6 +1,6 @@
 <?php
 // ============================================================
-//  Page d'atterrissage publique (sans connexion) — /accueil/
+//  Page d'atterrissage publique (sans connexion) — servie à la racine « / » (réécriture dans .htaccess)
 //  Remplace l'accueil de wipseeconnect.eu : candidature, rendez-vous, e-learning (resté sur wipseeconnect.eu).
 // ============================================================
 
@@ -58,6 +58,6 @@ demandes_public_debut('Votre espace mobilité et formation citoyenne', 'accueil'
   <?php endif; ?>
 
   <p class="wp-dem-aparte wp-acc-aparte">Vous avez déjà candidaté ? <a href="/candidature/lien.php">Retrouver mon lien de suivi</a>.<br>
-  Membre de l’équipe Wipsee ? <a href="/">Accéder au portail interne</a>.</p>
+  Membre de l’équipe Wipsee ? <a href="/equipe/">Connexion de l’équipe</a>.</p>
 </div>
 <?php demandes_public_fin(false);

@@ -6,7 +6,7 @@
 require_once dirname(__DIR__) . '/lib/badges.php';
 
 portal_start_session();
-$user = badges_require_gestion('/badges/catalogue.php');
+$user = badges_require_gestion('/equipe/badges/catalogue.php');
 $csrf = portal_csrf_token('badges_csrf');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -40,7 +40,7 @@ portal_render_head('Catalogue des badges');
       <p class="wip-hero__eyebrow" style="margin:0 0 4px;">Badges numériques</p>
       <h1 class="wp-docs-head__titre">Catalogue</h1>
     </div>
-    <a class="wip-btn wip-btn--primary" href="/badges/badge.php">+ Nouveau badge</a>
+    <a class="wip-btn wip-btn--primary" href="/equipe/badges/badge.php">+ Nouveau badge</a>
   </section>
   <?php badges_onglets('catalogue'); ?>
 
@@ -53,12 +53,12 @@ portal_render_head('Catalogue des badges');
           <?php if ($b['archive']): ?><span class="wip-badge wip-badge--neutre"><span class="wip-badge__dot"></span>Archivé</span><?php endif; ?>
         </h2>
         <p class="wp-badges-fiche__desc"><?= htmlspecialchars(mb_strimwidth(preg_replace('/\s+/', ' ', $b['description']), 0, 220, '…')) ?></p>
-        <p class="wp-badges-sous"><a href="/badges/historique.php?badge=<?= (int) $b['id'] ?>"><?= (int) $b['nb'] ?> attribution<?= $b['nb'] > 1 ? 's' : '' ?></a></p>
+        <p class="wp-badges-sous"><a href="/equipe/badges/historique.php?badge=<?= (int) $b['id'] ?>"><?= (int) $b['nb'] ?> attribution<?= $b['nb'] > 1 ? 's' : '' ?></a></p>
         <div class="wp-actions-inline">
           <?php if (!$b['archive']): ?>
-          <a class="wip-btn wip-btn--primary wip-btn--sm" href="/badges/attribuer.php?badge=<?= (int) $b['id'] ?>">Attribuer</a>
+          <a class="wip-btn wip-btn--primary wip-btn--sm" href="/equipe/badges/attribuer.php?badge=<?= (int) $b['id'] ?>">Attribuer</a>
           <?php endif; ?>
-          <a class="wip-btn wip-btn--secondary wip-btn--sm" href="/badges/badge.php?id=<?= (int) $b['id'] ?>">Modifier</a>
+          <a class="wip-btn wip-btn--secondary wip-btn--sm" href="/equipe/badges/badge.php?id=<?= (int) $b['id'] ?>">Modifier</a>
           <form method="post" <?= $b['archive'] ? '' : 'data-confirmer="' . htmlspecialchars('Retirer « ' . $b['nom'] . ' » du catalogue ?' . ((int) $b['nb'] > 0 || badges_lire((int) $b['id'])['nb_total'] > 0 ? ' Il sera archivé : les badges déjà délivrés restent valables.' : ' Il n’a jamais été attribué et sera supprimé.')) . '"' ?>>
             <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
             <input type="hidden" name="id" value="<?= (int) $b['id'] ?>">

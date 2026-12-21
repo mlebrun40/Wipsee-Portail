@@ -6,13 +6,13 @@
 require_once dirname(__DIR__) . '/lib/badges.php';
 
 portal_start_session();
-$user = badges_require_gestion('/badges/historique.php');
+$user = badges_require_gestion('/equipe/badges/historique.php');
 $csrf = portal_csrf_token('badges_csrf');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $retour = (string) ($_POST['retour'] ?? '/badges/historique.php');
-    if (!str_starts_with($retour, '/badges/historique.php')) {
-        $retour = '/badges/historique.php';
+    $retour = (string) ($_POST['retour'] ?? '/equipe/badges/historique.php');
+    if (!str_starts_with($retour, '/equipe/badges/historique.php')) {
+        $retour = '/equipe/badges/historique.php';
     }
     $a = badges_attribution((string) ($_POST['lien'] ?? ''));
     if (!hash_equals($csrf, (string) ($_POST['csrf'] ?? ''))) {
@@ -54,12 +54,12 @@ $badgeId = (int) ($_GET['badge'] ?? 0);
 $vu = (string) ($_GET['vu'] ?? '');
 $liste = badges_attributions($annee, $q, $badgeId);
 $catalogue = badges_lister();
-$retour = $_SERVER['REQUEST_URI'] ?? '/badges/historique.php';
+$retour = $_SERVER['REQUEST_URI'] ?? '/equipe/badges/historique.php';
 
 function badges_url_filtre(array $change): string
 {
     $p = array_filter(array_merge(['annee' => $_GET['annee'] ?? '', 'q' => $_GET['q'] ?? '', 'badge' => $_GET['badge'] ?? ''], $change), fn ($x) => $x !== '' && $x !== null && $x !== 0);
-    return '/badges/historique.php' . ($p ? '?' . http_build_query($p) : '');
+    return '/equipe/badges/historique.php' . ($p ? '?' . http_build_query($p) : '');
 }
 
 portal_render_head('Historique des badges');
@@ -72,11 +72,11 @@ portal_render_head('Historique des badges');
       <p class="wip-hero__eyebrow" style="margin:0 0 4px;">Badges numériques</p>
       <h1 class="wp-docs-head__titre">Historique</h1>
     </div>
-    <a class="wip-btn wip-btn--primary" href="/badges/attribuer.php">+ Attribuer un badge</a>
+    <a class="wip-btn wip-btn--primary" href="/equipe/badges/attribuer.php">+ Attribuer un badge</a>
   </section>
   <?php badges_onglets('historique'); ?>
 
-  <form class="wp-docs-recherche" method="get" action="/badges/historique.php" role="search">
+  <form class="wp-docs-recherche" method="get" action="/equipe/badges/historique.php" role="search">
     <label class="wip-sr-only" for="hq">Rechercher une personne ou un badge</label>
     <span class="wp-search-bar__icon"><?= portal_icon('search', 18) ?></span>
     <input id="hq" type="search" name="q" value="<?= htmlspecialchars($q) ?>" placeholder="Nom, e-mail ou badge…" class="wp-docs-recherche__input">

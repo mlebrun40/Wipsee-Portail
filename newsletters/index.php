@@ -6,7 +6,7 @@
 require_once dirname(__DIR__) . '/lib/newsletters.php';
 
 portal_start_session();
-$user = nl_require_acces('/newsletters/');
+$user = nl_require_acces('/equipe/newsletters/');
 $gerer = nl_peut_gerer($user);
 $csrf = portal_csrf_token('nl_csrf');
 $erreur = '';
@@ -81,7 +81,7 @@ portal_render_head('Newsletters');
   <?php if ($ouvertes): ?>
   <div class="wp-nl-a-la-une">
     <?php foreach ($ouvertes as $e): ?>
-    <a class="wip-card wip-card--pole wp-nl-une" style="--pole-color:var(--vert-olive);" href="/newsletters/edition.php?id=<?= (int) $e['id'] ?>">
+    <a class="wip-card wip-card--pole wp-nl-une" style="--pole-color:var(--vert-olive);" href="/equipe/newsletters/edition.php?id=<?= (int) $e['id'] ?>">
       <span class="wp-nl-une__eyebrow">Édition ouverte</span>
       <span class="wp-nl-une__titre"><?= htmlspecialchars(nl_edition_titre($e)) ?></span>
       <span class="wp-nl-une__meta">
@@ -140,7 +140,7 @@ portal_render_head('Newsletters');
       <tbody>
       <?php foreach ($editions as $e): ?>
         <tr>
-          <td><a class="wp-nl-lien-edition" href="/newsletters/edition.php?id=<?= (int) $e['id'] ?>"><strong><?= htmlspecialchars(nl_edition_titre($e)) ?></strong></a><br><span class="wp-badges-sous"><?= htmlspecialchars(nl_mois_libelle($e['mois'])) ?></span></td>
+          <td><a class="wp-nl-lien-edition" href="/equipe/newsletters/edition.php?id=<?= (int) $e['id'] ?>"><strong><?= htmlspecialchars(nl_edition_titre($e)) ?></strong></a><br><span class="wp-badges-sous"><?= htmlspecialchars(nl_mois_libelle($e['mois'])) ?></span></td>
           <td><?= nl_statut_badge($e['statut']) ?></td>
           <td><?= (int) $e['nb_projets'] ?></td>
           <td><?= (int) $e['nb_elements'] ?></td>

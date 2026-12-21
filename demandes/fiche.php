@@ -7,7 +7,7 @@ require_once dirname(__DIR__) . '/lib/demandes.php';
 
 portal_start_session();
 $id = (int) ($_GET['id'] ?? $_POST['id'] ?? 0);
-$user = demandes_require_gestion('/demandes/fiche.php?id=' . $id);
+$user = demandes_require_gestion('/equipe/demandes/fiche.php?id=' . $id);
 $csrf = portal_csrf_token('demandes_csrf');
 $d = demandes_get($id);
 if (!$d) {
@@ -185,7 +185,7 @@ $fichiers = demandes_fichiers($id);
 $catalogue = demandes_documents_catalogue();
 $age = demandes_age($d['date_naissance']);
 $e = fn ($s) => htmlspecialchars((string) $s);
-$form = fn (string $action, string $contenu, string $extra = '') => '<form method="post" action="/demandes/fiche.php"' . $extra . '><input type="hidden" name="csrf" value="' . $e($csrf) . '"><input type="hidden" name="id" value="' . $id . '"><input type="hidden" name="action" value="' . $action . '">' . $contenu . '</form>';
+$form = fn (string $action, string $contenu, string $extra = '') => '<form method="post" action="/equipe/demandes/fiche.php"' . $extra . '><input type="hidden" name="csrf" value="' . $e($csrf) . '"><input type="hidden" name="id" value="' . $id . '"><input type="hidden" name="action" value="' . $action . '">' . $contenu . '</form>';
 
 portal_render_head(demandes_nom_complet($d) . ' — ' . $t['court']);
 ?>
@@ -193,7 +193,7 @@ portal_render_head(demandes_nom_complet($d) . ' — ' . $t['court']);
 <?php portal_render_header($user, 'demandes'); ?>
 <main class="wp-main wp-docs">
   <nav class="wip-breadcrumb" aria-label="Fil d’Ariane" style="margin-bottom:12px;">
-    <a class="wip-breadcrumb__link" href="/demandes/?g=<?= $cand ? 'candidatures' : 'rdv' ?>"><?= $cand ? 'Candidatures' : 'Demandes de RDV' ?></a>
+    <a class="wip-breadcrumb__link" href="/equipe/demandes/?g=<?= $cand ? 'candidatures' : 'rdv' ?>"><?= $cand ? 'Candidatures' : 'Demandes de RDV' ?></a>
     <span class="wip-breadcrumb__sep">/</span><span class="wip-breadcrumb__current"><?= $e(demandes_nom_complet($d)) ?></span>
   </nav>
   <section class="wp-docs-head">
@@ -247,13 +247,13 @@ portal_render_head(demandes_nom_complet($d) . ' — ' . $t['court']);
         <ul class="wp-dem-docs">
           <?php foreach ($premiers as $f): ?>
           <li><span class="wp-dem-docs__nom"><?= $e($catalogue[$f['cle']] ?? $f['cle']) ?> <small>(envoyé avec la candidature)</small></span>
-            <a href="/demandes/fichier.php?id=<?= (int) $f['id'] ?>" target="_blank" rel="noopener"><?= $e($f['nom_original']) ?></a></li>
+            <a href="/equipe/demandes/fichier.php?id=<?= (int) $f['id'] ?>" target="_blank" rel="noopener"><?= $e($f['nom_original']) ?></a></li>
           <?php endforeach; ?>
           <?php foreach ($attendues as $cle => $p): ?>
           <li class="<?= $p['fichier'] ? 'is-recu' : ($p['obligatoire'] ? 'is-manquant' : '') ?>">
             <span class="wp-dem-docs__nom"><?= $e($p['libelle']) ?><?= $p['obligatoire'] ? '' : ' <small>(facultatif)</small>' ?><?= str_starts_with($cle, 'sup') ? ' <small>(demandé en plus)</small>' : (str_starts_with($cle, 'lieu') ? ' <small>(demandé pour le projet)</small>' : '') ?></span>
             <?php if ($p['fichier']): ?>
-              <a href="/demandes/fichier.php?id=<?= (int) $p['fichier']['id'] ?>" target="_blank" rel="noopener"><?= $e($p['fichier']['nom_original']) ?></a> <small><?= $e(demandes_date_fr($p['fichier']['depose_le'])) ?></small>
+              <a href="/equipe/demandes/fichier.php?id=<?= (int) $p['fichier']['id'] ?>" target="_blank" rel="noopener"><?= $e($p['fichier']['nom_original']) ?></a> <small><?= $e(demandes_date_fr($p['fichier']['depose_le'])) ?></small>
             <?php else: ?>
               <span class="wp-badges-sous"><?= in_array($d['statut'], ['documents', 'documents_recus', 'acceptee'], true) ? 'pas encore déposé' : ($d['statut'] === 'recue' ? 'demandé à l’étape 2' : 'non fourni') ?></span>
             <?php endif; ?>
@@ -264,7 +264,7 @@ portal_render_head(demandes_nom_complet($d) . ' — ' . $t['court']);
           <?php endforeach; ?>
         </ul>
         <?php if ($d['type'] === 'mobilite' && ($lieuFiche = demandes_lieu((int) ($d['donnees']['lieu_id'] ?? 0)))): ?>
-        <p class="wp-dem-texte" style="font-size:14px;"><a href="/demandes/lieux.php?modifier=<?= (int) $lieuFiche['id'] ?>#docs">Documents demandés à toutes les candidatures du projet « <?= $e($lieuFiche['nom']) ?> » →</a></p>
+        <p class="wp-dem-texte" style="font-size:14px;"><a href="/equipe/demandes/lieux.php?modifier=<?= (int) $lieuFiche['id'] ?>#docs">Documents demandés à toutes les candidatures du projet « <?= $e($lieuFiche['nom']) ?> » →</a></p>
         <?php endif; ?>
         <?php if ($d['statut'] !== 'refusee'): ?>
         <details class="wp-dem-action-sup">

@@ -211,11 +211,11 @@ function recherche_interne_handle(string $q, string $email)
 function recherche_interne_mock(string $q): array
 {
     $docs = [
-        ['Procédure d’accueil des volontaires',   '/docs/procedure-accueil',      'pdf',  '2026-11-04T09:12:00Z', 'Ressources humaines'],
-        ['Charte informatique Wipsee',            '/docs/charte-informatique',    'pdf',  '2026-10-18T14:30:00Z', 'Informatique'],
-        ['Modèle de convention de partenariat',   '/docs/convention-partenariat', 'docx', '2026-09-02T08:00:00Z', 'Projets européens'],
-        ['Guide Erasmus+ : dépôt de candidature', '/docs/guide-erasmus',          'pdf',  '2026-12-01T10:45:00Z', 'Projets européens'],
-        ['Notes de frais : mode d’emploi',        '/docs/notes-de-frais',         'html', '2026-08-21T16:20:00Z', 'Administration'],
+        ['Procédure d’accueil des volontaires',   '/equipe/docs/procedure-accueil',      'pdf',  '2026-11-04T09:12:00Z', 'Ressources humaines'],
+        ['Charte informatique Wipsee',            '/equipe/docs/charte-informatique',    'pdf',  '2026-10-18T14:30:00Z', 'Informatique'],
+        ['Modèle de convention de partenariat',   '/equipe/docs/convention-partenariat', 'docx', '2026-09-02T08:00:00Z', 'Projets européens'],
+        ['Guide Erasmus+ : dépôt de candidature', '/equipe/docs/guide-erasmus',          'pdf',  '2026-12-01T10:45:00Z', 'Projets européens'],
+        ['Notes de frais : mode d’emploi',        '/equipe/docs/notes-de-frais',         'html', '2026-08-21T16:20:00Z', 'Administration'],
     ];
     $needle = recherche_normaliser($q);
     $out = [];

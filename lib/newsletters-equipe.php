@@ -161,7 +161,7 @@ function nl_envois_par_personne(int $editionId): array
 /** URL de l'édition sur le portail. */
 function nl_url_edition(int $id): string
 {
-    return rtrim(APP_URL, '/') . '/newsletters/edition.php?id=' . $id;
+    return rtrim(APP_URL, '/') . '/equipe/newsletters/edition.php?id=' . $id;
 }
 
 /**

@@ -1,4 +1,8 @@
 Options -Indexes
 RewriteEngine On
-# /docs/<identifiant> → fiche
+# Ancienne adresse → /equipe/docs/ (sauf media.php : images insérées dans les fiches)
+RewriteCond %{ENV:REDIRECT_STATUS} ^$
+RewriteCond %{REQUEST_URI} !media\.php
+RewriteRule ^(.*)$ /equipe/docs/$1 [R=301,L,QSA]
+# /equipe/docs/<identifiant> → fiche
 RewriteRule ^([a-z0-9]+(?:-[a-z0-9]+)*)/?$ index.php?d=$1 [L,QSA]

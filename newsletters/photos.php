@@ -4,7 +4,7 @@ require_once dirname(__DIR__) . '/lib/newsletters.php';
 
 portal_start_session();
 $id = (int) ($_GET['id'] ?? 0);
-$user = nl_require_acces('/newsletters/photos.php?id=' . $id);
+$user = nl_require_acces('/equipe/newsletters/photos.php?id=' . $id);
 session_write_close();
 $edition = nl_edition($id);
 if (!$edition) {

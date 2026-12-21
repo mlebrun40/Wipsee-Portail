@@ -8,7 +8,7 @@
 
 require_once dirname(__DIR__) . '/lib/acl-annuaire.php';
 
-$user = portal_require_admin('/admin/acces.php');
+$user = portal_require_admin('/equipe/admin/acces.php');
 $csrf = portal_csrf_token('admin_acces_csrf');
 $e = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES);
 
@@ -40,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['acces_flash'] = ['« ' . $perms[$perm]['libelle'] . ' » : ' . acl_resume(acl_regle($perm)) . '.', 'succes'];
             }
         }
-        $retour = '/admin/acces.php' . (!empty($_POST['voir']) ? '?voir=' . rawurlencode((string) $_POST['voir']) : '') . (isset($perms[$perm]) ? '#p-' . str_replace('.', '-', $perm) : '');
+        $retour = '/equipe/admin/acces.php' . (!empty($_POST['voir']) ? '?voir=' . rawurlencode((string) $_POST['voir']) : '') . (isset($perms[$perm]) ? '#p-' . str_replace('.', '-', $perm) : '');
         header('Location: ' . $retour);
         exit;
     }
@@ -86,7 +86,7 @@ portal_render_head('Droits d’accès');
     <ol class="wip-breadcrumb">
       <li class="wip-breadcrumb__item"><a class="wip-breadcrumb__link" href="/">Portail</a>
         <svg class="wip-breadcrumb__sep" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 3l5 5-5 5"/></svg></li>
-      <li class="wip-breadcrumb__item"><a class="wip-breadcrumb__link" href="/admin/links.php">Gérer la grille</a>
+      <li class="wip-breadcrumb__item"><a class="wip-breadcrumb__link" href="/equipe/admin/links.php">Gérer la grille</a>
         <svg class="wip-breadcrumb__sep" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 3l5 5-5 5"/></svg></li>
       <li class="wip-breadcrumb__item"><span class="wip-breadcrumb__current" aria-current="page">Droits d’accès</span></li>
     </ol>
@@ -98,7 +98,7 @@ portal_render_head('Droits d’accès');
       <p class="corps" style="color:var(--ink-muted);margin:0;max-width:760px;">
         Qui voit quoi sur le portail. Les droits se donnent par <strong>groupe Google</strong> (synchronisés toutes les 15 min),
         par <strong>unité</strong> ou à une <strong>personne</strong>. Les tuiles et la barre de navigation se règlent dans
-        <a href="/admin/links.php">Gérer la grille</a>.
+        <a href="/equipe/admin/links.php">Gérer la grille</a>.
       </p>
     </div>
     <form method="post" class="wp-acl-annuaire">
@@ -122,7 +122,7 @@ portal_render_head('Droits d’accès');
       <input class="wip-input" id="voir-qui" name="voir" list="personnes" placeholder="Nom ou adresse d’une personne" value="<?= $e($voirEmail) ?>" autocomplete="off">
       <datalist id="personnes"><?php foreach ($personnes as $p): ?><option value="<?= $e($p['email']) ?>"><?= $e($p['nom']) ?></option><?php endforeach; ?></datalist>
       <button class="wip-btn wip-btn--primary wip-btn--sm" type="submit">Voir</button>
-      <?php if ($voirEmail !== ''): ?><a class="wip-btn wip-btn--tertiary wip-btn--sm" href="/admin/acces.php">Fermer</a><?php endif; ?>
+      <?php if ($voirEmail !== ''): ?><a class="wip-btn wip-btn--tertiary wip-btn--sm" href="/equipe/admin/acces.php">Fermer</a><?php endif; ?>
     </form>
     <?php if ($voirEmail !== '' && !$voir): ?>
     <p class="corps" style="margin:12px 0 0;color:var(--danger);">Personne introuvable dans l’annuaire : <?= $e($voirEmail) ?>.</p>
@@ -206,7 +206,7 @@ portal_render_head('Droits d’accès');
 
   <!-- Vue d'ensemble : tuiles et barre -->
   <h2 class="h2" style="margin:32px 0 4px;">Tuiles et barre de navigation</h2>
-  <p class="corps" style="color:var(--ink-muted);margin:0 0 12px;">Visibilité réglée dans <a href="/admin/links.php">Gérer la grille</a> (bouton « Éditer » de chaque tuile ou entrée).</p>
+  <p class="corps" style="color:var(--ink-muted);margin:0 0 12px;">Visibilité réglée dans <a href="/equipe/admin/links.php">Gérer la grille</a> (bouton « Éditer » de chaque tuile ou entrée).</p>
   <div class="wip-table-wrap">
     <table class="wip-table wip-table--zebra">
       <thead><tr><th scope="col">Élément</th><th scope="col">Visible pour</th><th scope="col">Personnes</th></tr></thead>
@@ -215,7 +215,7 @@ portal_render_head('Droits d’accès');
             $d = portal_nav_integrees()[$it['cle']] ?? null;
             $qui = array_values(array_filter($personnes, fn ($p) => portal_nav_visible($it, acl_utilisateur_annuaire($p)))); ?>
         <tr>
-          <td><span class="wip-badge">Barre</span> <a href="/admin/links.php?nav=<?= $i ?>#nav-form"><?= $e($it['label']) ?></a><?= $it['affiche'] ? '' : ' <span class="wp-acl-petit">(masquée)</span>' ?></td>
+          <td><span class="wip-badge">Barre</span> <a href="/equipe/admin/links.php?nav=<?= $i ?>#nav-form"><?= $e($it['label']) ?></a><?= $it['affiche'] ? '' : ' <span class="wp-acl-petit">(masquée)</span>' ?></td>
           <td style="font-size:14px;"><?= $e(!$it['affiche'] ? 'Personne' : ($d && $d['droit'] === 'admin' ? 'Admins du portail' : acl_resume(acl_regle_visibilite($it)) . ($d && $d['droit'] ? ' + droit « ' . acl_permissions()[$d['droit']]['libelle'] . ' »' : ''))) ?></td>
           <td><details class="wp-acl-qui"><summary><?= count($qui) ?></summary><p><?= $e($noms($qui)) ?></p></details></td>
         </tr>
@@ -226,7 +226,7 @@ portal_render_head('Droits d’accès');
             $droitMod = $mod !== null ? portal_modules()[$mod]['droit'] : null;
             $qui = array_values(array_filter(acl_qui($rl, $annuaire), fn ($p) => !$droitMod || acl_autorise($droitMod, acl_utilisateur_annuaire($p)))); ?>
         <tr>
-          <td><span class="wip-badge wip-badge--info">Tuile</span> <a href="/admin/links.php?edit=<?= $i ?>#ajouter"><?= $e($l['label']) ?></a> <span class="wp-acl-petit"><?= $e($l['categorie']) ?></span></td>
+          <td><span class="wip-badge wip-badge--info">Tuile</span> <a href="/equipe/admin/links.php?edit=<?= $i ?>#ajouter"><?= $e($l['label']) ?></a> <span class="wp-acl-petit"><?= $e($l['categorie']) ?></span></td>
           <td style="font-size:14px;"><?= $e(acl_resume($rl) . ($droitMod ? ' + droit « ' . acl_permissions()[$droitMod]['libelle'] . ' »' : '')) ?></td>
           <td><details class="wp-acl-qui"><summary><?= $rl['mode'] === 'tous' && !$droitMod ? 'Toute l’équipe' : count($qui) ?></summary><p><?= $e($noms($qui)) ?></p></details></td>
         </tr>

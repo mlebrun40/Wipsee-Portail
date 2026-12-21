@@ -6,7 +6,7 @@
 require_once dirname(__DIR__) . '/lib/badges.php';
 
 portal_start_session();
-$user = badges_require_gestion('/badges/attribuer.php');
+$user = badges_require_gestion('/equipe/badges/attribuer.php');
 $csrf = portal_csrf_token('badges_csrf');
 $catalogue = badges_lister(false);
 $erreur = '';
@@ -65,7 +65,7 @@ portal_render_head('Attribuer un badge');
   <?php endif; ?>
 
   <?php if (!$catalogue): ?>
-    <div class="wp-empty-search"><p style="margin:0 0 12px;">Le catalogue est vide.</p><a class="wip-btn wip-btn--primary" href="/badges/badge.php">Créer un badge</a></div>
+    <div class="wp-empty-search"><p style="margin:0 0 12px;">Le catalogue est vide.</p><a class="wip-btn wip-btn--primary" href="/equipe/badges/badge.php">Créer un badge</a></div>
   <?php else: ?>
   <form method="post" class="wp-badges-attribuer" id="form-attribuer">
     <input type="hidden" name="csrf" value="<?= htmlspecialchars($csrf) ?>">
@@ -109,7 +109,7 @@ portal_render_head('Attribuer un badge');
       </label>
       <div class="wp-doc-form__boutons" style="margin-top:16px;">
         <button class="wip-btn wip-btn--primary" type="submit" id="envoyer">Attribuer le badge</button>
-        <a class="wip-btn wip-btn--secondary" href="/badges/">Annuler</a>
+        <a class="wip-btn wip-btn--secondary" href="/equipe/badges/">Annuler</a>
       </div>
     </div>
   </form>

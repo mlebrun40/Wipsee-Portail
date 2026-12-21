@@ -1,4 +1,4 @@
-# Portail interne Wipsee — v2.8.0
+# Portail interne Wipsee — v2.11.0
 
 Portail PHP 8.3 hébergé sur `wipsee-pologne` (100.116.32.2:8121, publié par le nginx de `coeur-01`, depuis le 17/12/2026) via le système `site` (`/srv/sites/portail-wipsee/src/`, domaine `https://portail.maison-europe-wipsee.fr`).
 
@@ -79,4 +79,11 @@ Portail PHP 8.3 hébergé sur `wipsee-pologne` (100.116.32.2:8121, publié par l
 - Chaque nouvelle application du portail se déclare dans `portal_modules()` (`lib/portal.php` : chemin, droit ACL, tuile par défaut), **pas** dans `portal_nav_integrees()`. Sa tuile est ajoutée une fois à la grille (`portal_modules_dans_grille`, mémoire `data/modules-grille.json`) et n'est visible que pour qui a le droit du module (`portal_links_visibles`).
 
 ## Page d'atterrissage publique /accueil/ (v2.10.0, 21/12/2026)
-- Remplace l'accueil de wipseeconnect.eu : hero (photo `assets/accueil-equipe.jpg`, Unsplash, hébergée localement), accès rapide Candidature / Rendez-vous / E-learning (lien DEMANDES_ELEARNING_URL vers wipseeconnect.eu), projets de mobilité ouverts, liens « retrouver mon lien de suivi » et « portail interne ». Gabarit `demandes_public_debut` (barre publique : Accueil, Prendre rendez-vous, Candidater, E-learning ↗ ; logo → /accueil/).
+- Remplace l'accueil de wipseeconnect.eu : hero (photo `assets/accueil-fond.jpg`, reprise de wipsee.fr, hébergée localement), accès rapide Candidature / Rendez-vous / E-learning (lien DEMANDES_ELEARNING_URL vers wipseeconnect.eu), projets de mobilité ouverts, liens « retrouver mon lien de suivi » et « portail interne ». Gabarit `demandes_public_debut` (barre publique : Accueil, Prendre rendez-vous, Candidater, E-learning ↗ ; logo → /accueil/).
+
+## Adresses : accueil public à la racine, portail de l'équipe sous /equipe/ (v2.11.0, 21/12/2026)
+- `https://portail.maison-europe-wipsee.fr/` = page d'atterrissage publique (`accueil/index.php`, servie par la réécriture du `.htaccess` racine ; `/accueil/` → 301 vers `/`). Bouton « Connexion équipe » dans la barre publique → `/equipe/`.
+- **Tout le portail de l'équipe est sous `/equipe/`** : `/equipe/` (grille, `index.php`), `/equipe/docs/`, `/equipe/newsletters/`, `/equipe/badges/`, `/equipe/demandes/`, `/equipe/admin/…`, `/equipe/profile/`. Pas de déplacement de fichiers : le `.htaccess` racine réécrit `equipe/(.+)` → `$1` (les `.htaccess` des dossiers s'appliquent ensuite, ex. slug des docs).
+- Anciennes adresses (`/docs/…`, `/admin/…`, `/badges/`, `/newsletters/`, `/demandes/`, `/profile/`, `/index.php`) → 301 vers `/equipe/…` (`.htaccess` de chaque dossier, condition `REDIRECT_STATUS` vide pour ne pas boucler). `/?logout=1` et `/?drive=` → `/equipe/`.
+- **Restent hors /equipe/** (adresses publiques ou signées, ne pas changer) : `/rdv/`, `/candidature/…`, `/badges/v/` et `/badges/r/` (QR, LinkedIn), `*/media.php` (photos signées des newsletters), `/newsletters/api/` (retour n8n), `/api/`, `/sso/` (URI de redirection Keycloak inchangées), `/assets/`.
+- Liens internes : toujours écrire `/equipe/…` ; `portal_url_equipe()` corrige les URL de tuiles et liens de barre enregistrés avant la v2.11.0 (`data/links.json`, `data/nav.json`).

@@ -21,7 +21,7 @@ function render_oidc_error(string $title, string $detail = ''): void
     }
     echo '  <div style="margin-top:16px;display:flex;gap:10px;">';
     echo '    <a class="wip-btn wip-btn--primary" href="/sso/login.php">Réessayer</a>';
-    echo '    <a class="wip-btn wip-btn--secondary" href="/">Accueil</a>';
+    echo '    <a class="wip-btn wip-btn--secondary" href="/equipe/">Accueil</a>';
     echo '  </div>';
     echo '</div></body></html>';
     exit;
@@ -32,7 +32,7 @@ $kcActionStatus = (string) ($_GET['kc_action_status'] ?? '');
 if ($kcActionStatus !== '' && in_array($kcActionStatus, ['success', 'cancelled', 'error'], true)) {
     $_SESSION['flash_drive'] = $kcActionStatus;
     if (empty($_GET['code']) && portal_user() !== null) {
-        header('Location: /');
+        header('Location: /equipe/');
         exit;
     }
 }
@@ -161,9 +161,9 @@ $all[] = [
 $all = array_slice($all, -1000);
 @file_put_contents($logFile, json_encode($all, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX);
 
-$dest = '/';
-if (!empty($_SESSION['oidc_redirect']) && is_string($_SESSION['oidc_redirect']) && $_SESSION['oidc_redirect'][0] === '/') {
-    $dest = $_SESSION['oidc_redirect'];
+$dest = '/equipe/';
+if (!empty($_SESSION['oidc_redirect']) && is_string($_SESSION['oidc_redirect']) && $_SESSION['oidc_redirect'][0] === '/' && $_SESSION['oidc_redirect'] !== '/') {
+    $dest = $_SESSION['oidc_redirect'];   // « / » = page d'accueil publique : l'équipe va sur /equipe/
 }
 unset($_SESSION['oidc_redirect']);
 

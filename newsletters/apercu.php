@@ -7,7 +7,7 @@ require_once dirname(__DIR__) . '/lib/newsletters.php';
 
 portal_start_session();
 $id = (int) ($_GET['id'] ?? 0);
-$user = nl_require_acces('/newsletters/apercu.php?id=' . $id);
+$user = nl_require_acces('/equipe/newsletters/apercu.php?id=' . $id);
 $edition = nl_edition($id);
 if (!$edition) {
     header('Location: /newsletters/');
@@ -23,15 +23,15 @@ portal_render_head('Aperçu — ' . nl_edition_titre($edition));
 <?php portal_render_header($user, 'newsletters'); ?>
 <main class="wp-main wp-docs wp-nl">
   <nav class="wp-docs-fil wp-nl-pas-imprimer" aria-label="Fil d’Ariane">
-    <a href="/newsletters/">Newsletters</a> <span aria-hidden="true">›</span>
-    <a href="/newsletters/edition.php?id=<?= $id ?>"><?= $e(nl_mois_libelle($edition['mois'])) ?></a> <span aria-hidden="true">›</span> <span>Aperçu</span>
+    <a href="/equipe/newsletters/">Newsletters</a> <span aria-hidden="true">›</span>
+    <a href="/equipe/newsletters/edition.php?id=<?= $id ?>"><?= $e(nl_mois_libelle($edition['mois'])) ?></a> <span aria-hidden="true">›</span> <span>Aperçu</span>
   </nav>
 
   <div class="wp-nl-apercu-barre wp-nl-pas-imprimer">
     <p class="wp-badges-sous">Tous les contenus, dans l’ordre des projets. Copiez-les dans votre outil d’envoi ; les photos en pleine taille sont dans le ZIP.<?= $vides ? ' ' . $vides . ' projet(s) sans contenu masqué(s).' : '' ?></p>
     <div class="wp-actions-inline">
       <button type="button" class="wip-btn wip-btn--primary wip-btn--sm" id="copier-tout">Copier tout le contenu</button>
-      <a class="wip-btn wip-btn--secondary wip-btn--sm" href="/newsletters/photos.php?id=<?= $id ?>">Photos (ZIP)</a>
+      <a class="wip-btn wip-btn--secondary wip-btn--sm" href="/equipe/newsletters/photos.php?id=<?= $id ?>">Photos (ZIP)</a>
       <button type="button" class="wip-btn wip-btn--secondary wip-btn--sm" onclick="print()">Imprimer / PDF</button>
     </div>
   </div>

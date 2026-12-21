@@ -149,7 +149,7 @@ function api_generation_resume(array $g): array
         'modifie_le'  => $g['modifie_le'] ?? null,
         'modifie_par' => $g['modifie_par'] ?? '',
         'erreur'      => $g['erreur'],
-        'url'         => rtrim(APP_URL, '/') . '/newsletters/generation.php?id=' . (int) $g['id'],
+        'url'         => rtrim(APP_URL, '/') . '/equipe/newsletters/generation.php?id=' . (int) $g['id'],
     ];
 }
 

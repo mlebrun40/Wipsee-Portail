@@ -15,7 +15,7 @@ portal_start_session();
 portal_require_auth('/sso/drive-link.php');
 
 if (!GDRIVE_ENABLED) {
-    header('Location: /?drive=indisponible');
+    header('Location: /equipe/?drive=indisponible');
     exit;
 }
 
@@ -23,7 +23,7 @@ $state = bin2hex(random_bytes(16));
 $nonce = bin2hex(random_bytes(16));
 $_SESSION['oidc_state']    = $state;
 $_SESSION['oidc_nonce']    = $nonce;
-$_SESSION['oidc_redirect'] = '/';
+$_SESSION['oidc_redirect'] = '/equipe/';
 unset($_SESSION['gdrive']);
 
 header('Location: ' . oidc_authorization_url($state, $nonce, 'idp_link:' . GDRIVE_IDP_ALIAS));
