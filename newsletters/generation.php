@@ -287,7 +287,8 @@ portal_render_head('WIPS’NEWS — ' . nl_mois_libelle($edition['mois']));
     </div>
     <div class="wp-nl-entete__actions">
       <?php if ($modifiable): ?><a class="wip-btn wip-btn--primary wip-btn--sm" href="<?= $e($self) ?>&amp;modifier=1">Modifier le texte et les photos</a><?php endif; ?>
-      <button type="button" class="wip-btn wip-btn--secondary wip-btn--sm" id="copier-html">Copier le HTML</button>
+      <button type="button" class="wip-btn wip-btn--primary wip-btn--sm" id="copier-gmail" title="Copie la newsletter mise en forme : collez-la directement dans un nouveau message Gmail (Ctrl+V)">Copier pour Gmail</button>
+      <button type="button" class="wip-btn wip-btn--secondary wip-btn--sm" id="copier-html" title="Code source, pour un outil d’envoi qui accepte un bloc HTML">Copier le HTML</button>
       <a class="wip-btn wip-btn--secondary wip-btn--sm" href="<?= $e($self) ?>&amp;brut=1&amp;dl=1">Télécharger (.html)</a>
       <a class="wip-btn wip-btn--secondary wip-btn--sm" href="<?= $e($self) ?>&amp;brut=1" target="_blank" rel="noopener">Plein écran</a>
     </div>
@@ -330,6 +331,32 @@ portal_render_head('WIPS’NEWS — ' . nl_mois_libelle($edition['mois']));
   if (b) b.addEventListener('click', function () {
     fetch('<?= $self ?>&brut=1', { credentials: 'same-origin' }).then(function (r) { return r.text(); })
       .then(function (h) { return navigator.clipboard.writeText(h); }).then(function () { dire('HTML copié : collez-le dans votre outil d’envoi (bloc « HTML »).'); });
+  });
+  // Copier pour Gmail : contenu mis en forme (text/html) + version texte, collable tel quel dans un message
+  var gm = document.getElementById('copier-gmail');
+  if (gm) gm.addEventListener('click', function () {
+    fetch('<?= $self ?>&brut=1', { credentials: 'same-origin' }).then(function (r) { return r.text(); }).then(function (h) {
+      var doc = new DOMParser().parseFromString(h, 'text/html');
+      doc.querySelectorAll('[data-preheader]').forEach(function (x) { x.remove(); });   // texte d'aperçu masqué : Gmail l'afficherait
+      var html = '<div style="background:' + (doc.body.style.background || '#f2f4f3') + ';padding:16px 0;">' + doc.body.innerHTML + '</div>';
+      var texte = (document.getElementById('texte') || {}).textContent || '';
+      if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+        return navigator.clipboard.write([new ClipboardItem({
+          'text/html': new Blob([html], { type: 'text/html' }),
+          'text/plain': new Blob([texte], { type: 'text/plain' })
+        })]);
+      }
+      // Navigateurs sans ClipboardItem : sélection d'une copie rendue puis copie
+      var d = document.createElement('div');
+      d.contentEditable = 'true'; d.style.cssText = 'position:fixed;left:-9999px;top:0;';
+      d.innerHTML = html; document.body.appendChild(d);
+      var r = document.createRange(); r.selectNodeContents(d);
+      var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      var ok = document.execCommand('copy'); sel.removeAllRanges(); d.remove();
+      if (!ok) throw new Error('copie refusée');
+    }).then(function () {
+      dire('Newsletter copiée : dans Gmail, ouvrez « Nouveau message » et collez (Ctrl+V). Pensez à copier l’objet.');
+    }).catch(function () { dire('Copie impossible dans ce navigateur : utilisez « Plein écran », Ctrl+A puis Ctrl+C.'); });
   });
   document.querySelectorAll('[data-copier]').forEach(function (x) {
     x.addEventListener('click', function () { navigator.clipboard.writeText(document.getElementById(x.dataset.copier).textContent).then(function () { dire('Copié.'); }); });

@@ -393,7 +393,7 @@ function nl_rendu_wipsnews(array $c, array $edition, array $photos): array
          . '.wn-cote{text-align:center!important;}.wn-cote img{width:64%!important;height:auto!important;margin:0 auto!important;}}';
     $html = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . $e($objet) . '</title>'
         . '<link href="https://fonts.googleapis.com/css2?family=Dosis:wght@500;700;800&display=swap" rel="stylesheet"><style>body{margin:0;padding:0;background:' . $C['fond'] . ';}' . $css . '</style></head>'
-        . '<body style="margin:0;padding:0;background:' . $C['fond'] . ';"><span style="display:none!important;opacity:0;color:' . $C['fond'] . ';font-size:1px;line-height:1px;max-height:0;overflow:hidden;">' . $e($c['preheader']) . '</span>'
+        . '<body style="margin:0;padding:0;background:' . $C['fond'] . ';"><span data-preheader="1" style="display:none!important;opacity:0;color:' . $C['fond'] . ';font-size:1px;line-height:1px;max-height:0;overflow:hidden;">' . $e($c['preheader']) . '</span>'
         . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:' . $C['fond'] . ';"><tr><td align="center" style="padding:20px 0;">'
         . '<table role="presentation" class="wn-page" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:600px;background:' . $C['blanc'] . ';border-radius:16px;overflow:hidden;">'
         . $h . '</table></td></tr></table></body></html>';
