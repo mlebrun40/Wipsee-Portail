@@ -25,6 +25,9 @@ date_default_timezone_set('Europe/Paris');
 if (!defined('DEMANDES_CONTACT')) {
     define('DEMANDES_CONTACT', 'contact@maison-europe-wipsee.fr');
 }
+if (!defined('DEMANDES_ELEARNING_URL')) {
+    define('DEMANDES_ELEARNING_URL', 'https://wipseeconnect.eu/elearning/index.php');
+}
 const DEMANDES_EMETTEUR    = "Maison de l'Europe des Landes Wipsee";
 const DEMANDES_FICHIER_MAX = 10 * 1024 * 1024;
 const DEMANDES_DELAI_MIN   = 4;      // secondes minimum pour remplir un formulaire (anti-robot)
@@ -937,11 +940,12 @@ function demandes_public_debut(string $titre, string $actif = ''): void
     header('X-Frame-Options: DENY');
     portal_render_head($titre, '  <meta name="robots" content="noindex">');
     echo '<body class="wp-badge-public wp-dem-public">';
-    echo '<header class="wp-dem-public__head"><a href="https://maison-europe-wipsee.fr/" class="wp-dem-public__logo"><img src="' . htmlspecialchars(portal_logo_horizontal()) . '" alt="' . htmlspecialchars(DEMANDES_EMETTEUR) . '"></a>';
+    echo '<header class="wp-dem-public__head"><a href="/accueil/" class="wp-dem-public__logo" aria-label="Accueil"><img src="' . htmlspecialchars(portal_logo_horizontal()) . '" alt="' . htmlspecialchars(DEMANDES_EMETTEUR) . '"></a>';
     echo '<nav class="wp-dem-public__nav" aria-label="Démarches">';
-    foreach (['rdv' => ['/rdv/', 'Prendre rendez-vous'], 'candidature' => ['/candidature/', 'Candidater']] as $k => [$u, $l]) {
+    foreach (['accueil' => ['/accueil/', 'Accueil'], 'rdv' => ['/rdv/', 'Prendre rendez-vous'], 'candidature' => ['/candidature/', 'Candidater']] as $k => [$u, $l]) {
         echo '<a href="' . $u . '"' . ($k === $actif ? ' class="is-active" aria-current="page"' : '') . '>' . $l . '</a>';
     }
+    echo '<a href="' . htmlspecialchars(DEMANDES_ELEARNING_URL) . '" target="_blank" rel="noopener">E-learning <span aria-hidden="true">↗</span></a>';
     echo '</nav></header>';
     echo '<main class="wp-badge-public__main">';
 }

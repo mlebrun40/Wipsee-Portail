@@ -78,3 +78,5 @@ Portail PHP 8.3 hébergé sur `wipsee-pologne` (100.116.32.2:8121, publié par l
 ## Règle : applications du portail = tuiles de la grille, pas la barre (21/12/2026)
 - Chaque nouvelle application du portail se déclare dans `portal_modules()` (`lib/portal.php` : chemin, droit ACL, tuile par défaut), **pas** dans `portal_nav_integrees()`. Sa tuile est ajoutée une fois à la grille (`portal_modules_dans_grille`, mémoire `data/modules-grille.json`) et n'est visible que pour qui a le droit du module (`portal_links_visibles`).
 
+## Page d'atterrissage publique /accueil/ (v2.10.0, 21/12/2026)
+- Remplace l'accueil de wipseeconnect.eu : hero (photo `assets/accueil-equipe.jpg`, Unsplash, hébergée localement), accès rapide Candidature / Rendez-vous / E-learning (lien DEMANDES_ELEARNING_URL vers wipseeconnect.eu), projets de mobilité ouverts, liens « retrouver mon lien de suivi » et « portail interne ». Gabarit `demandes_public_debut` (barre publique : Accueil, Prendre rendez-vous, Candidater, E-learning ↗ ; logo → /accueil/).

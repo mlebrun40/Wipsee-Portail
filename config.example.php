@@ -7,7 +7,7 @@
 // ── Identité & Design System Wipsee ──────────────────────────
 define('APP_NAME',    "Maison de l'Europe des Landes — Wipsee");
 define('APP_SHORT',   'Portail Wipsee');
-define('APP_VERSION', '2.9.1');
+define('APP_VERSION', '2.10.0');
 define('APP_URL',     'https://portail.maison-europe-wipsee.fr');
 define('MAIL_DOMAIN', 'maison-europe-wipsee.fr');
 
@@ -96,6 +96,8 @@ define('DEMANDES_GESTION_ROLES', ['groupe:administration', 'groupe:coordinateurs
 // Adresses prévenues à chaque nouvelle demande / dossier complet ; adresse de contact affichée au public
 define('DEMANDES_NOTIF_EMAILS', ['contact@maison-europe-wipsee.fr']);
 define('DEMANDES_CONTACT', 'contact@maison-europe-wipsee.fr');
+// Lien « E-learning » de la page d'accueil publique /accueil/ (cours restés sur wipseeconnect.eu)
+define('DEMANDES_ELEARNING_URL', 'https://wipseeconnect.eu/elearning/index.php');
 
 // API JSON /api/v1/ (v2.7.0, base d'un futur serveur MCP) : clients Keycloak (azp) dont les jetons Bearer sont acceptés.
 // Le client MCP « portail-wipsee-mcp » est à créer dans le royaume wipsee-interne (scopes email + google-workspace-roles).

@@ -1472,3 +1472,40 @@ summary.wp-dem-bloc__titre { cursor:pointer; margin:0; }
   .wp-dem-public__head { justify-content:center; }
   .wp-dem-envoi .wip-btn { flex:1 1 auto; }
 }
+
+/* ── Page d'atterrissage publique /accueil/ (v2.10.0) ── */
+.wp-acc-hero { position:relative; margin:0 0 32px; background:#0b3a45 url('/assets/accueil-equipe.jpg') center/cover no-repeat; }
+.wp-acc-hero::before { content:""; position:absolute; inset:0; background:linear-gradient(100deg, rgba(0,63,79,.92) 0%, rgba(0,85,107,.78) 55%, rgba(0,85,107,.35) 100%); }
+.wp-acc-hero__inner { position:relative; max-width:880px; margin:0 auto; padding:clamp(48px, 9vw, 96px) 16px clamp(44px, 8vw, 84px); color:#fff; }
+.wp-acc-hero__eyebrow { margin:0 0 10px; font-size:13px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:#f3d48b; }
+.wp-acc-hero__titre { margin:0 0 16px; font-size:clamp(30px, 5.5vw, 50px); line-height:1.08; font-weight:800; max-width:18ch; color:#fff; }
+.wp-acc-hero__texte { margin:0 0 26px; font-size:clamp(16px, 2.2vw, 19px); line-height:1.55; max-width:52ch; color:rgba(255,255,255,.92); }
+.wp-acc-hero__actions { display:flex; flex-wrap:wrap; gap:12px; }
+.wp-acc-btn { padding:13px 24px !important; font-size:16px !important; }
+.wp-acc-btn--plein { background:#f3d48b; color:#1d1d1b; border:2px solid #f3d48b; font-weight:700; }
+.wp-acc-btn--plein:hover { background:#f7e1ad; color:#1d1d1b; }
+.wp-acc-btn--clair { background:transparent; color:#fff; border:2px solid rgba(255,255,255,.8); }
+.wp-acc-btn--clair:hover { background:rgba(255,255,255,.12); color:#fff; }
+.wp-dem-public .wp-badge-public__main:has(.wp-acc-hero) { padding-left:0; padding-right:0; }
+.wp-acc { padding:0 16px; box-sizing:border-box; }
+.wp-acc-rubrique { display:flex; align-items:center; gap:10px; font-size:13px; letter-spacing:.1em; text-transform:uppercase; color:var(--ink-muted); margin:0 0 14px; }
+.wp-acc-rubrique::before { content:""; width:22px; height:3px; border-radius:2px; background:var(--bleu-petrole); }
+.wp-acc-acces { display:flex; flex-direction:column; gap:12px; margin-bottom:36px; }
+.wp-acc-carte { display:flex; flex-direction:row; align-items:center; gap:18px; padding:18px 20px; text-decoration:none; color:var(--ink); background:var(--surface, #fff); border:1px solid var(--border, #e3e7e6); border-radius:var(--radius-md, 14px); box-shadow:var(--shadow-sm, 0 1px 2px rgba(0,0,0,.05)); transition:border-color .15s, transform .15s; }
+.wp-acc-carte:hover, .wp-acc-carte:focus-visible { border-color:var(--bleu-petrole); transform:translateX(3px); }
+.wp-acc-carte__icone { flex:0 0 auto; display:grid; place-items:center; width:50px; height:50px; border-radius:12px; font-size:24px; }
+.wp-acc-carte__icone--bleu { background:#e3eff2; color:#00556b; }
+.wp-acc-carte__icone--vert { background:#eef0e2; color:#5c6a32; }
+.wp-acc-carte__icone--rose { background:#fbe9e6; color:#b0473a; }
+.wp-acc-carte__corps { flex:1; display:flex; flex-direction:column; gap:3px; min-width:0; }
+.wp-acc-carte__titre { font-size:18px; font-weight:700; color:var(--bleu-petrole-texte); }
+.wp-acc-carte__desc { font-size:14px; color:var(--ink-muted); line-height:1.45; }
+.wp-acc-carte__fleche { flex:0 0 auto; font-size:26px; color:var(--ink-subtle); }
+.wp-acc-projets { display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:14px; margin-bottom:32px; }
+.wp-acc-projet { padding:20px; display:flex; flex-direction:column; gap:8px; align-items:flex-start; background:var(--surface, #fff); border:1px solid var(--border, #e3e7e6); border-left:4px solid var(--bleu-petrole); border-radius:var(--radius-md, 14px); }
+.wp-acc-projet__nom { margin:0; font-size:17px; color:var(--ink); }
+.wp-acc-projet__dates { margin:0; font-size:13px; font-weight:700; color:var(--bleu-petrole-texte); }
+.wp-acc-projet__desc { margin:0 0 6px; font-size:14px; color:var(--ink-muted); line-height:1.5; }
+.wp-acc-aparte { margin-top:8px; }
+.wp-acc-aparte a { color:var(--bleu-petrole-texte); font-weight:600; }
+@media (max-width:620px) { .wp-dem-public__nav { justify-content:center; gap:2px; } .wp-dem-public__nav a { padding:7px 10px; font-size:14px; } .wp-acc-carte { gap:12px; padding:16px; } .wp-acc-carte__icone { width:42px; height:42px; font-size:20px; } .wp-acc-hero__actions .wip-btn { flex:1 1 auto; text-align:center; } }
