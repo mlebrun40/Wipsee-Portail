@@ -399,12 +399,44 @@ function portal_logo_horizontal(bool $absolu = false): string
     return ($absolu ? rtrim(APP_URL, '/') : '') . '/assets/wipsee-logo-horizontal-transparent.png?v=' . rawurlencode(APP_VERSION);
 }
 
-function portal_render_head(string $title, string $extraHead = ''): void
+/** Balises de l'application installable (PWA) + enregistrement du service worker. */
+function portal_pwa_head(): string
+{
+    return <<<'HTML'
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#538584">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Portail WIPSEE">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="apple-touch-icon" href="/assets/pwa/apple-touch-icon.png">
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {}); });
+    }
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      window.wipInstallation = e;
+      document.dispatchEvent(new Event('wip-installable'));
+    });
+  </script>
+
+HTML;
+}
+
+/**
+ * En-tête HTML commun. $pwa = true (pages de l'équipe) : manifeste de l'application installable,
+ * icônes et enregistrement du service worker /sw.js (v2.14.0). Les gabarits publics passent false.
+ */
+function portal_render_head(string $title, string $extraHead = '', bool $pwa = true): void
 {
     $fullTitle = htmlspecialchars($title . ' — ' . APP_SHORT);
     $cdn       = htmlspecialchars(WIPSEE_DS_CDN);
     $favicon   = htmlspecialchars(APP_LOGO_COULEUR);
     $ver       = htmlspecialchars(APP_VERSION);
+    if ($pwa) {
+        $extraHead = portal_pwa_head() . $extraHead;
+    }
     echo <<<HTML
 <!doctype html>
 <html lang="fr">

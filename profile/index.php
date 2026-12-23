@@ -78,6 +78,44 @@ portal_render_head('Mon profil & paramètres');
   </section>
   <?php endif; ?>
 
+  <section id="application" class="wip-card wip-card--pole" style="--pole-color:var(--bleu-petrole);margin-bottom:24px;">
+    <p class="wip-card__eyebrow">Ordinateur et téléphone</p>
+    <h2 class="wip-card__title">Installer le portail comme une application</h2>
+    <p class="wip-card__excerpt">
+      Le portail peut s’installer sur votre ordinateur ou votre téléphone : il s’ouvre alors dans sa propre fenêtre,
+      avec l’icône WIPSEE, comme une application. Vos données restent sur le serveur : rien de privé n’est stocké sur l’appareil.
+    </p>
+    <p id="app-deja" class="corps-sm" style="margin:12px 0 0;color:var(--ink-muted);" hidden>✓ Vous utilisez déjà le portail installé.</p>
+    <div id="app-bouton" style="margin-top:12px;" hidden>
+      <button type="button" class="wip-btn wip-btn--primary" id="app-installer">Installer le portail</button>
+    </div>
+    <details id="app-aide" style="margin-top:12px;">
+      <summary style="cursor:pointer;font-weight:600;">Comment l’installer ?</summary>
+      <ul class="corps-sm" style="margin:8px 0 0;padding-left:20px;line-height:1.6;">
+        <li><strong>Chrome ou Edge (ordinateur)</strong> : icône d’installation à droite de la barre d’adresse, ou menu ⋮ › <em>Installer Portail WIPSEE</em> (Edge : <em>Applications › Installer ce site en tant qu’application</em>).</li>
+        <li><strong>Android (Chrome)</strong> : menu ⋮ › <em>Ajouter à l’écran d’accueil</em> › <em>Installer</em>.</li>
+        <li><strong>iPhone / iPad (Safari)</strong> : bouton Partager <span aria-hidden="true">⎋</span> › <em>Sur l’écran d’accueil</em> › <em>Ajouter</em>.</li>
+        <li><strong>Mac (Safari)</strong> : menu <em>Fichier › Ajouter au Dock</em>.</li>
+      </ul>
+    </details>
+  </section>
+  <script>
+  (function () {
+    var bloc = document.getElementById('app-bouton'), bouton = document.getElementById('app-installer');
+    var installe = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    if (installe) { document.getElementById('app-deja').hidden = false; document.getElementById('app-aide').hidden = true; return; }
+    function montrer() { if (window.wipInstallation) bloc.hidden = false; }
+    montrer();
+    document.addEventListener('wip-installable', montrer);
+    bouton.addEventListener('click', function () {
+      var e = window.wipInstallation; if (!e) return;
+      e.prompt();
+      e.userChoice.finally(function () { window.wipInstallation = null; bloc.hidden = true; });
+    });
+    window.addEventListener('appinstalled', function () { bloc.hidden = true; document.getElementById('app-deja').hidden = false; });
+  })();
+  </script>
+
   <div class="wp-profile-grid">
     <section class="wip-card wip-card--pole" style="--pole-color:var(--bleu-petrole);">
       <p class="wip-card__eyebrow">Compte & sécurité</p>

@@ -1,4 +1,4 @@
-# Portail interne Wipsee — v2.13.1
+# Portail interne Wipsee — v2.14.0
 
 Portail PHP 8.3 hébergé sur `wipsee-pologne` (100.116.32.2:8121, publié par le nginx de `coeur-01`, depuis le 17/12/2026) via le système `site` (`/srv/sites/portail-wipsee/src/`, domaine `https://portail.maison-europe-wipsee.fr`).
 
@@ -97,3 +97,10 @@ Portail PHP 8.3 hébergé sur `wipsee-pologne` (100.116.32.2:8121, publié par l
 - Supprimés à la demande : boutons « Rechercher avec <IA> », bouton « Mon IA préférée » (accueil) et étoile IA de l'en-tête, réglage « Mon IA préférée » du profil, `portal_ai_providers()` / `portal_user_ai()`. La barre centrale cherche les applications, les documents (base interne + Drive) et propose Google.
 - `data/user_prefs.json` reste utilisé pour les préférences simples (`drive_invite_off`) ; l'ancienne clé `preferred_ai` y est ignorée. La tuile « Wips'IA » de la grille (application) n'est pas concernée.
 - **v2.13.1** : le bouton « Rechercher avec Google » n'existe plus que dans la liste déroulante de la recherche (retiré sous la barre et dans le bloc « aucune application ») ; Genre des candidatures = Homme / Femme / Autre (`autre`) / Je ne souhaite pas répondre (`nsp`, clé conservée pour les réponses existantes).
+
+## Application installable — PWA (v2.14.0, 23/12/2026)
+- `manifest.webmanifest` (racine, `id`/`start_url` = `/equipe/`, `scope` = `/` pour que la connexion `/sso/` reste dans la fenêtre de l'application, raccourcis Documents / Demandes / Newsletters), icônes `assets/pwa/` (any + maskable 192/512, `apple-touch-icon.png` 180, générées depuis `wipsee-logo-couleur.png` du design system).
+- `sw.js` (racine, portée `/`) : **aucune page, API ni média mis en cache** (données personnelles, postes partagés) ; navigations = réseau seul, repli sur `hors-ligne.html` (précachée) ; cache « stale-while-revalidate » uniquement pour `/assets/` et le design system jsDelivr. Changer la constante `VERSION` de `sw.js` à chaque version qui touche aux assets précachés (purge des anciens caches à l'activation).
+- `portal_render_head($titre, $extra, $pwa = true)` ajoute `portal_pwa_head()` (manifeste, theme-color #538584, balises Apple, enregistrement du SW, capture de `beforeinstallprompt` dans `window.wipInstallation` + évènement `wip-installable`). Les gabarits publics (`demandes_public_debut`, `badges_public_debut`) passent `false` : pas d'installation proposée au public.
+- `.htaccess` racine : type MIME `application/manifest+json`, `Cache-Control: no-cache` sur `sw.js`, le manifeste et la page hors connexion.
+- Profil (`/equipe/profile/#application`) : carte « Installer le portail comme une application » (bouton natif quand le navigateur le propose, sinon marche à suivre Chrome/Edge, Android, iPhone, Mac Safari).

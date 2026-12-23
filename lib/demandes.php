@@ -969,7 +969,7 @@ function demandes_public_debut(string $titre, string $actif = ''): void
     header('X-Content-Type-Options: nosniff');
     header('Referrer-Policy: same-origin');
     header('X-Frame-Options: DENY');
-    portal_render_head($titre, '  <meta name="robots" content="noindex">');
+    portal_render_head($titre, '  <meta name="robots" content="noindex">', false);
     echo '<body class="wp-badge-public wp-dem-public">';
     echo '<header class="wp-dem-public__head"><a href="/" class="wp-dem-public__logo" aria-label="Accueil"><img src="' . htmlspecialchars(portal_logo_horizontal()) . '" alt="' . htmlspecialchars(DEMANDES_EMETTEUR) . '"></a>';
     echo '<nav class="wp-dem-public__nav" aria-label="Démarches">';

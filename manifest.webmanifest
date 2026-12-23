@@ -1,0 +1,27 @@
+{
+  "id": "/equipe/",
+  "name": "Portail WIPSEE — Maison de l'Europe des Landes",
+  "short_name": "Portail WIPSEE",
+  "description": "Portail interne de l'équipe : applications, documents, demandes, newsletters, badges.",
+  "lang": "fr",
+  "dir": "ltr",
+  "start_url": "/equipe/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
+  "background_color": "#FFFFFF",
+  "theme_color": "#538584",
+  "categories": ["productivity", "business"],
+  "icons": [
+    { "src": "/assets/pwa/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/pwa/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/pwa/icone-masquable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/assets/pwa/icone-masquable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Documents", "url": "/equipe/docs/", "icons": [{ "src": "/assets/pwa/icone-192.png", "sizes": "192x192" }] },
+    { "name": "Demandes du public", "url": "/equipe/demandes/", "icons": [{ "src": "/assets/pwa/icone-192.png", "sizes": "192x192" }] },
+    { "name": "Newsletters", "url": "/equipe/newsletters/", "icons": [{ "src": "/assets/pwa/icone-192.png", "sizes": "192x192" }] }
+  ]
+}

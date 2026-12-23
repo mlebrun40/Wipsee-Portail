@@ -5,6 +5,14 @@ Options -Indexes
     Require all denied
 </FilesMatch>
 
+# ── Application installable (PWA, v2.14.0) ──────────────────────────
+AddType application/manifest+json .webmanifest
+<IfModule mod_headers.c>
+    <FilesMatch "^(sw\.js|manifest\.webmanifest|hors-ligne\.html)$">
+        Header set Cache-Control "no-cache"
+    </FilesMatch>
+</IfModule>
+
 # ── Adresses (v2.11.0) ──────────────────────────────────────────────
 #  /          page d'accueil publique (accueil/index.php)
 #  /equipe/…  espace de l'équipe : servi par les mêmes fichiers (/equipe/docs/ → docs/…)
